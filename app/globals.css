@@ -5,8 +5,13 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
-  --border: #e5e5e5;
+  --border: #d1d1d1;
   --ring: #a3a3a3;
+  --muted: #f5f5f5;
+  --muted-foreground: #525252;
+  --destructive: #dc2626;
+  /* เส้นตารางใบเวชระเบียน — แยกจาก --border เพื่อให้ตารางเข้มกว่าเส้นคั่นทั่วไป */
+  --grid-line: #a3a3a3;
 }
 
 @theme inline {
@@ -14,6 +19,10 @@
   --color-foreground: var(--foreground);
   --color-border: var(--border);
   --color-ring: var(--ring);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-grid-line: var(--grid-line);
   --font-sans: var(--font-geist-sans);
 }
 
@@ -22,6 +31,27 @@
   --foreground: #ededed;
   --border: #ffffff1a;
   --ring: #737373;
+  --muted: #262626;
+  --muted-foreground: #a3a3a3;
+  --destructive: #f87171;
+  --grid-line: #ffffff33;
+}
+
+/* toast เด้งขึ้นจากล่าง — ปิดเมื่อผู้ใช้ขอลดการเคลื่อนไหว */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast-in {
+    animation: toast-in 0.25s ease-out;
+  }
 }
 
 @layer base {

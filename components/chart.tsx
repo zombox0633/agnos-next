@@ -1,0 +1,42 @@
+import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
+
+/** ตารางเส้นบรรทัดแบบใบเวชระเบียน — เส้นคั่นเกิดจาก gap-px บนพื้น grid-line */
+export function CellGrid({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cn("grid gap-px border border-grid-line bg-grid-line", className)}>
+      {children}
+    </div>
+  );
+}
+
+/** ช่องหนึ่งช่องในตาราง — label คือหัวข้อตัวเล็กแบบฟอร์มกระดาษ */
+export function Cell({
+  label,
+  children,
+  className,
+}: {
+  label?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex flex-col gap-2 bg-background p-4 sm:p-5", className)}>
+      {label && (
+        <span className="text-xs tracking-widest text-muted-foreground uppercase">{label}</span>
+      )}
+      {children}
+    </div>
+  );
+}
+
+/** หัวหมวดแบบ editorial: "A ── ข้อมูลผู้ป่วย" */
+export function SectionRule({ no, title }: { no: string; title: string }) {
+  return (
+    <div className="flex items-center gap-4 text-muted-foreground">
+      <span className="text-sm tabular-nums">{no}</span>
+      <span aria-hidden className="h-px w-10 bg-grid-line" />
+      <h2 className="text-sm font-normal tracking-widest uppercase">{title}</h2>
+    </div>
+  );
+}

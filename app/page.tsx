@@ -11,10 +11,10 @@ export default function Home() {
 
         <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-4">
           <Link
-            href="/user"
+            href="/patient"
             className="flex h-12 items-center bg-foreground px-8 text-background transition-colors hover:bg-foreground/80"
           >
-            User
+            Patient
           </Link>
           <Link
             href="/staff"

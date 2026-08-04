@@ -1,0 +1,265 @@
+import type { ChangeEventHandler } from "react";
+import dayjs from "dayjs";
+import { Cell, CellGrid, SectionRule } from "@/components/chart";
+import { GENDER_OPTIONS, LANGUAGE_OPTIONS, RELIGION_OPTIONS } from "@/lib/types/patient";
+import { cn } from "@/lib/utils";
+import type { Draft } from "@/app/patient/schema";
+
+export const inputCls =
+  "w-full border-b border-border bg-transparent pb-1.5 transition-colors placeholder:text-muted-foreground/50 focus:border-foreground focus:outline-none";
+
+export function Req() {
+  return (
+    <span aria-hidden className="text-destructive">
+      {" "}
+      *
+    </span>
+  );
+}
+
+type FieldHandler = (
+  name: keyof Draft,
+) => ChangeEventHandler<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>;
+
+/**
+ * ช่องกรอกส่วน B/C/D ใช้ร่วมกันสองหน้า — /patient ส่ง onField มาแก้ค่าได้,
+ * /staff ไม่ส่ง onField + readOnly เพื่อโชว์ฟอร์มหน้าตาเดียวกันแบบแก้ไม่ได้
+ */
+
+export function PatientFields({
+  value,
+  onField,
+  readOnly = false,
+}: {
+  value: Draft;
+  onField?: FieldHandler;
+  readOnly?: boolean;
+}) {
+  // read-only ไม่ต้องมี placeholder ชวนกรอก — ช่องว่างคือว่างจริง
+  const ph = (text: string) => (readOnly ? "" : text);
+
+  return (
+    <>
+      {/* B — ข้อมูลผู้ป่วย */}
+      <section className="flex flex-col gap-4">
+        <SectionRule no="B" title="ข้อมูลผู้ป่วย / Patient" />
+        <CellGrid className="sm:grid-cols-3">
+          <Cell
+            label={
+              <>
+                ชื่อ / First name
+                <Req />
+              </>
+            }
+          >
+            <input
+              value={value.firstName}
+              onChange={onField?.("firstName")}
+              required={!readOnly}
+              readOnly={readOnly}
+              autoComplete="given-name"
+              placeholder={ph("กรอกชื่อจริง")}
+              className={inputCls}
+            />
+          </Cell>
+          <Cell label="ชื่อกลาง / Middle name">
+            <input
+              value={value.middleName}
+              onChange={onField?.("middleName")}
+              readOnly={readOnly}
+              autoComplete="additional-name"
+              placeholder={ph("กรอกชื่อกลาง (ถ้ามี)")}
+              className={inputCls}
+            />
+          </Cell>
+          <Cell
+            label={
+              <>
+                นามสกุล / Last name
+                <Req />
+              </>
+            }
+          >
+            <input
+              value={value.lastName}
+              onChange={onField?.("lastName")}
+              required={!readOnly}
+              readOnly={readOnly}
+              autoComplete="family-name"
+              placeholder={ph("กรอกนามสกุล")}
+              className={inputCls}
+            />
+          </Cell>
+          <Cell
+            label={
+              <>
+                วันเกิด / Date of birth
+                <Req />
+              </>
+            }
+          >
+            <input
+              type="date"
+              value={value.dateOfBirth}
+              onChange={onField?.("dateOfBirth")}
+              required={!readOnly}
+              readOnly={readOnly}
+              suppressHydrationWarning
+              max={dayjs().format("YYYY-MM-DD")}
+              className={cn(inputCls, "tabular-nums")}
+            />
+          </Cell>
+          <Cell
+            label={
+              <>
+                เพศ / Gender
+                <Req />
+              </>
+            }
+          >
+            <select
+              value={value.gender}
+              onChange={onField?.("gender")}
+              required={!readOnly}
+              disabled={readOnly}
+              className={inputCls}
+            >
+              <option value="">{readOnly ? "—" : "— เลือก —"}</option>
+              {GENDER_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </Cell>
+          <Cell
+            label={
+              <>
+                สัญชาติ / Nationality
+                <Req />
+              </>
+            }
+          >
+            <input
+              value={value.nationality}
+              onChange={onField?.("nationality")}
+              required={!readOnly}
+              readOnly={readOnly}
+              placeholder={ph("เช่น ไทย")}
+              className={inputCls}
+            />
+          </Cell>
+        </CellGrid>
+      </section>
+
+      {/* C — การติดต่อ */}
+      <section className="flex flex-col gap-4">
+        <SectionRule no="C" title="การติดต่อ / Contact" />
+        <CellGrid className="sm:grid-cols-2">
+          <Cell
+            label={
+              <>
+                อีเมล / Email
+                <Req />
+              </>
+            }
+          >
+            <input
+              type="email"
+              value={value.email}
+              onChange={onField?.("email")}
+              required={!readOnly}
+              readOnly={readOnly}
+              autoComplete="email"
+              placeholder={ph("example@email.com")}
+              className={inputCls}
+            />
+          </Cell>
+          <Cell
+            label={
+              <>
+                ภาษาที่สื่อสารได้ / Spoken language
+                <Req />
+              </>
+            }
+          >
+            <select
+              value={value.preferredLanguage}
+              onChange={onField?.("preferredLanguage")}
+              required={!readOnly}
+              disabled={readOnly}
+              className={inputCls}
+            >
+              <option value="">{readOnly ? "—" : "— เลือกภาษาที่สื่อสารได้ —"}</option>
+              {LANGUAGE_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </Cell>
+          <Cell
+            className="sm:col-span-2"
+            label={
+              <>
+                ที่อยู่ / Address
+                <Req />
+              </>
+            }
+          >
+            <textarea
+              rows={1}
+              value={value.address}
+              onChange={onField?.("address")}
+              required={!readOnly}
+              readOnly={readOnly}
+              autoComplete="street-address"
+              placeholder={ph("กรอกที่อยู่ที่สามารถติดต่อได้")}
+              className={cn(inputCls, "resize-none")}
+            />
+          </Cell>
+        </CellGrid>
+      </section>
+
+      {/* D — ไม่บังคับ */}
+      <section className="flex flex-col gap-4">
+        <SectionRule no="D" title="ข้อมูลเพิ่มเติม / Additional — ไม่บังคับ / optional" />
+        <CellGrid className="sm:grid-cols-2">
+          <Cell label="ผู้ติดต่อฉุกเฉิน / Emergency contact">
+            <input
+              value={value.emergencyContactName}
+              onChange={onField?.("emergencyContactName")}
+              readOnly={readOnly}
+              placeholder={ph("กรอกชื่อผู้ติดต่อฉุกเฉิน (ถ้ามี)")}
+              className={inputCls}
+            />
+          </Cell>
+          <Cell label="ความสัมพันธ์ / Relationship">
+            <input
+              value={value.emergencyContactRelation}
+              onChange={onField?.("emergencyContactRelation")}
+              readOnly={readOnly}
+              placeholder={ph("เช่น บิดา มารดา คู่สมรส")}
+              className={inputCls}
+            />
+          </Cell>
+          <Cell className="sm:col-span-2" label="ศาสนา / Religion">
+            <select
+              value={value.religion}
+              onChange={onField?.("religion")}
+              disabled={readOnly}
+              className={inputCls}
+            >
+              <option value="">— ไม่ระบุ —</option>
+              {RELIGION_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </Cell>
+        </CellGrid>
+      </section>
+    </>
+  );
+}
