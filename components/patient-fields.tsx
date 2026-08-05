@@ -24,6 +24,7 @@ type FieldHandler = (
 /**
  * ช่องกรอกส่วน B/C/D ใช้ร่วมกันสองหน้า — /patient ส่ง onField มาแก้ค่าได้,
  * /staff ไม่ส่ง onField + readOnly เพื่อโชว์ฟอร์มหน้าตาเดียวกันแบบแก้ไม่ได้
+ * ทุกช่องผูก label ↔ input ด้วย htmlFor/id (a11y)
  */
 
 export function PatientFields({
@@ -45,6 +46,7 @@ export function PatientFields({
         <SectionRule no="B" title="ข้อมูลผู้ป่วย / Patient" />
         <CellGrid className="sm:grid-cols-3">
           <Cell
+            htmlFor="firstName"
             label={
               <>
                 ชื่อ / First name
@@ -53,6 +55,7 @@ export function PatientFields({
             }
           >
             <input
+              id="firstName"
               value={value.firstName}
               onChange={onField?.("firstName")}
               required={!readOnly}
@@ -62,8 +65,9 @@ export function PatientFields({
               className={inputCls}
             />
           </Cell>
-          <Cell label="ชื่อกลาง / Middle name">
+          <Cell htmlFor="middleName" label="ชื่อกลาง / Middle name">
             <input
+              id="middleName"
               value={value.middleName}
               onChange={onField?.("middleName")}
               readOnly={readOnly}
@@ -73,6 +77,7 @@ export function PatientFields({
             />
           </Cell>
           <Cell
+            htmlFor="lastName"
             label={
               <>
                 นามสกุล / Last name
@@ -81,6 +86,7 @@ export function PatientFields({
             }
           >
             <input
+              id="lastName"
               value={value.lastName}
               onChange={onField?.("lastName")}
               required={!readOnly}
@@ -91,6 +97,7 @@ export function PatientFields({
             />
           </Cell>
           <Cell
+            htmlFor="dateOfBirth"
             label={
               <>
                 วันเกิด / Date of birth
@@ -99,6 +106,7 @@ export function PatientFields({
             }
           >
             <input
+              id="dateOfBirth"
               type="date"
               value={value.dateOfBirth}
               onChange={onField?.("dateOfBirth")}
@@ -110,6 +118,7 @@ export function PatientFields({
             />
           </Cell>
           <Cell
+            htmlFor="gender"
             label={
               <>
                 เพศ / Gender
@@ -118,6 +127,7 @@ export function PatientFields({
             }
           >
             <select
+              id="gender"
               value={value.gender}
               onChange={onField?.("gender")}
               required={!readOnly}
@@ -133,6 +143,7 @@ export function PatientFields({
             </select>
           </Cell>
           <Cell
+            htmlFor="nationality"
             label={
               <>
                 สัญชาติ / Nationality
@@ -141,6 +152,7 @@ export function PatientFields({
             }
           >
             <input
+              id="nationality"
               value={value.nationality}
               onChange={onField?.("nationality")}
               required={!readOnly}
@@ -157,6 +169,7 @@ export function PatientFields({
         <SectionRule no="C" title="การติดต่อ / Contact" />
         <CellGrid className="sm:grid-cols-2">
           <Cell
+            htmlFor="email"
             label={
               <>
                 อีเมล / Email
@@ -165,6 +178,7 @@ export function PatientFields({
             }
           >
             <input
+              id="email"
               type="email"
               value={value.email}
               onChange={onField?.("email")}
@@ -176,6 +190,7 @@ export function PatientFields({
             />
           </Cell>
           <Cell
+            htmlFor="preferredLanguage"
             label={
               <>
                 ภาษาที่สื่อสารได้ / Spoken language
@@ -184,6 +199,7 @@ export function PatientFields({
             }
           >
             <select
+              id="preferredLanguage"
               value={value.preferredLanguage}
               onChange={onField?.("preferredLanguage")}
               required={!readOnly}
@@ -200,6 +216,7 @@ export function PatientFields({
           </Cell>
           <Cell
             className="sm:col-span-2"
+            htmlFor="address"
             label={
               <>
                 ที่อยู่ / Address
@@ -208,6 +225,7 @@ export function PatientFields({
             }
           >
             <textarea
+              id="address"
               rows={1}
               value={value.address}
               onChange={onField?.("address")}
@@ -225,8 +243,9 @@ export function PatientFields({
       <section className="flex flex-col gap-4">
         <SectionRule no="D" title="ข้อมูลเพิ่มเติม / Additional" />
         <CellGrid className="sm:grid-cols-2">
-          <Cell label="ผู้ติดต่อฉุกเฉิน / Emergency contact">
+          <Cell htmlFor="emergencyContactName" label="ผู้ติดต่อฉุกเฉิน / Emergency contact">
             <input
+              id="emergencyContactName"
               value={value.emergencyContactName}
               onChange={onField?.("emergencyContactName")}
               readOnly={readOnly}
@@ -234,8 +253,9 @@ export function PatientFields({
               className={inputCls}
             />
           </Cell>
-          <Cell label="ความสัมพันธ์ / Relationship">
+          <Cell htmlFor="emergencyContactRelation" label="ความสัมพันธ์ / Relationship">
             <input
+              id="emergencyContactRelation"
               value={value.emergencyContactRelation}
               onChange={onField?.("emergencyContactRelation")}
               readOnly={readOnly}
@@ -243,8 +263,9 @@ export function PatientFields({
               className={inputCls}
             />
           </Cell>
-          <Cell className="sm:col-span-2" label="ศาสนา / Religion">
+          <Cell className="sm:col-span-2" htmlFor="religion" label="ศาสนา / Religion">
             <select
+              id="religion"
               value={value.religion}
               onChange={onField?.("religion")}
               disabled={readOnly}

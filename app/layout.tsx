@@ -17,11 +17,18 @@ export const metadata: Metadata = {
   },
   description:
     "ระบบฟอร์มข้อมูลผู้ป่วยและกระดานติดตามฝั่งเจ้าหน้าที่ sync กันแบบ real-time ผ่าน WebSocket",
+  openGraph: {
+    title: "agnos.",
+    description:
+      "ระบบฟอร์มข้อมูลผู้ป่วยและกระดานติดตามฝั่งเจ้าหน้าที่ sync กันแบบ real-time ผ่าน WebSocket",
+    type: "website",
+    locale: "th_TH",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${anuphan.variable} antialiased`}>
+    <html lang="th" suppressHydrationWarning className={`${anuphan.variable} antialiased`}>
       <body className="flex min-h-full w-screen flex-col">
         <ThemeProvider
           attribute="class"
@@ -29,6 +36,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           enableSystem
           disableTransitionOnChange
         >
+          <a
+            href="#main"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:border focus:border-grid-line focus:bg-background focus:px-4 focus:py-2 focus:text-sm"
+          >
+            ข้ามไปยังเนื้อหา
+          </a>
           <Navbar />
           {children}
           <Toaster />

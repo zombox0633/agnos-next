@@ -69,7 +69,11 @@ export default function StaffPage() {
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="mx-auto w-full max-w-6xl px-4 py-10 outline-none sm:px-6 sm:py-14"
+    >
       <div className="border border-grid-line">
         <header className="flex flex-wrap items-end justify-between gap-3 border-b border-grid-line p-5 sm:p-6">
           <div className="flex flex-col gap-2">
@@ -105,6 +109,7 @@ export default function StaffPage() {
                       <button
                         type="button"
                         onClick={() => setSelectedId(s.id)}
+                        aria-pressed={selectedId === s.id}
                         className={cn(
                           "flex w-full flex-col gap-2 p-4 text-left transition-colors hover:bg-foreground/5 sm:p-5",
                           selectedId === s.id && "bg-foreground/5",

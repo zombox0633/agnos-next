@@ -134,7 +134,11 @@ export default function PatientPage() {
       : { label: "Draft", dot: "bg-muted-foreground/40" };
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="mx-auto w-full max-w-3xl px-4 py-10 outline-none sm:px-6 sm:py-14"
+    >
       <form onSubmit={onSubmit} className="relative border border-grid-line">
         <header className="flex flex-wrap justify-between gap-3 border-b border-grid-line p-5 sm:p-6">
           <div className="flex flex-col gap-2">
@@ -170,6 +174,7 @@ export default function PatientPage() {
             <SectionRule no="A" title="เบอร์โทรศัพท์ / Phone" />
             <CellGrid>
               <Cell
+                htmlFor="phone"
                 label={
                   <>
                     เบอร์โทรศัพท์ผู้ป่วย / Phone no.
@@ -198,6 +203,7 @@ export default function PatientPage() {
                     className="w-20 border-b border-border bg-transparent pb-1.5 text-lg tracking-widest tabular-nums transition-colors focus:border-foreground focus:outline-none"
                   />
                   <input
+                    id="phone"
                     type="tel"
                     inputMode="numeric"
                     autoComplete="tel-national"

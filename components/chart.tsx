@@ -10,21 +10,29 @@ export function CellGrid({ children, className }: { children: ReactNode; classNa
   );
 }
 
-/** ช่องหนึ่งช่องในตาราง — label คือหัวข้อตัวเล็กแบบฟอร์มกระดาษ */
+/** ช่องหนึ่งช่องในตาราง — label คือหัวข้อตัวเล็กแบบฟอร์มกระดาษ ส่ง htmlFor เพื่อผูกกับ input (a11y) */
 export function Cell({
   label,
+  htmlFor,
   children,
   className,
 }: {
   label?: ReactNode;
+  htmlFor?: string;
   children: ReactNode;
   className?: string;
 }) {
+  const labelCls = "text-xs tracking-widest text-muted-foreground uppercase";
   return (
     <div className={cn("flex flex-col gap-2 bg-background p-4 sm:p-5", className)}>
-      {label && (
-        <span className="text-xs tracking-widest text-muted-foreground uppercase">{label}</span>
-      )}
+      {label &&
+        (htmlFor ? (
+          <label htmlFor={htmlFor} className={labelCls}>
+            {label}
+          </label>
+        ) : (
+          <span className={labelCls}>{label}</span>
+        ))}
       {children}
     </div>
   );

@@ -32,13 +32,17 @@ export function Toaster() {
   }, []);
 
   return (
-    <div className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 sm:right-6 sm:bottom-6">
+    // aria-live ต้องอยู่บน container ที่ mount ค้างไว้ ไม่ใช่บน item ที่เพิ่งโผล่ — ไม่งั้น screen reader ไม่อ่าน
+    <div
+      role="status"
+      aria-live="polite"
+      className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 sm:right-6 sm:bottom-6"
+    >
       {items.map((t) => (
         <button
           key={t.id}
           type="button"
           onClick={() => setItems((xs) => xs.filter((x) => x.id !== t.id))}
-          aria-live="polite"
           className={cn(
             "toast-in pointer-events-auto border border-grid-line bg-background px-4 py-3 text-left text-sm text-foreground shadow-lg",
             t.variant === "error" && "border-l-4 border-l-destructive",

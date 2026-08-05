@@ -2,7 +2,11 @@ import Link from "next/link";
 
 export default function Home() {
   return (
-    <main className="flex min-h-screen w-full flex-col items-center justify-center overflow-hidden">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="flex min-h-screen w-full flex-col items-center justify-center overflow-hidden outline-none"
+    >
       <div className="flex flex-col items-center gap-y-8 px-6 text-center">
         <h1 className="text-5xl font-normal tracking-tight uppercase sm:text-7xl">
           agnos<span className="text-7xl text-lime-500">.</span>
