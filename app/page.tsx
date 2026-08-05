@@ -29,6 +29,11 @@ export default function Home() {
             Staff
           </Link>
         </div>
+
+        <p className="max-w-lg border border-dashed border-grid-line px-4 py-3 text-sm text-muted-foreground">
+          หากเปิดครั้งแรกแล้วโหลดช้า กรุณารอสักครู่ — เซิร์ฟเวอร์ (Render free tier)
+          กำลังตื่นจากโหมดพัก ใช้เวลาประมาณ 30–60 วินาที
+        </p>
       </div>
     </main>
   );

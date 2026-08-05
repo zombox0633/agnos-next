@@ -22,7 +22,6 @@ type PatientSession = {
   updatedAt: number;
 };
 
-// ponytail: state ทั้งหมดอยู่ใน memory — restart แล้วหาย ตามที่ตกลง (ไม่มี DB)
 const patients = new Map<string, PatientSession>();
 
 app.prepare().then(() => {
@@ -54,6 +53,8 @@ app.prepare().then(() => {
     socket.on("patient:update", (raw: unknown) => {
       const id = socket.data.sessionId as string | undefined;
       if (!id) return;
+
+      console.log(patients);
 
       const parsed = patientPatchSchema.safeParse(raw);
       if (!parsed.success) return; // ทิ้งเงียบ — client กรองมาชั้นหนึ่งแล้ว
