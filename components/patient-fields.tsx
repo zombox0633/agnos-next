@@ -276,13 +276,21 @@ export function PatientFields({ value, onField, readOnly = false }: FieldsProps)
                 onChange={onField?.("phone")}
                 placeholder={ph(value.phoneCountry === "+66" ? "812345678" : "หมายเลขโทรศัพท์")}
                 required={!readOnly}
+                // เบราว์เซอร์เตือนตรงช่องเลยถ้าหลักไม่ครบ — ก่อนถึง toast ของ schema
+                minLength={
+                  !readOnly && value.phoneCountry === "+66"
+                    ? value.phone.startsWith("0")
+                      ? 10
+                      : 9
+                    : undefined
+                }
                 readOnly={readOnly}
                 className={cn(inputCls, "min-w-40 flex-1 tracking-[0.3em] tabular-nums")}
               />
             </div>
             {!readOnly && (
               <p className="text-xs text-muted-foreground">
-                เบอร์ไทยใส่ 0 นำหน้าได้ ระบบตัดให้ตอนส่งฟอร์ม
+                เบอร์ไทยใส่ 0 นำหน้าได้ (ใส่ 0 = 10 หลัก, ไม่ใส่ = 9 หลัก) ระบบตัด 0 ให้ตอนส่งฟอร์ม
               </p>
             )}
           </Cell>

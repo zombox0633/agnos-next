@@ -98,10 +98,11 @@ test("เชื้อชาติและกรุ๊ปเลือดเป�
 });
 
 test("เบอร์ +66 ที่ผิดรูปถูกปัดตก", () => {
-  const result = patientSubmitSchema.safeParse(
-    toPatientPayload({ ...validDraft, phone: "12345678" }),
-  );
-  assert.equal(result.success, false);
+  // 8 หลัก / ใส่ 0 แต่เนื้อเบอร์ไม่ครบ 9 / เบอร์บ้าน 02
+  for (const bad of ["12345678", "081234567", "0212345678"]) {
+    const result = patientSubmitSchema.safeParse(toPatientPayload({ ...validDraft, phone: bad }));
+    assert.equal(result.success, false, `ควรปัดตก: ${bad}`);
+  }
 });
 
 test("วันเกิดอนาคตถูกปัดตก", () => {

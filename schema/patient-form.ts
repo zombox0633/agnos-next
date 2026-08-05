@@ -46,7 +46,8 @@ const patientFieldsSchema = z.object({
 export const patientSubmitSchema = patientFieldsSchema
   .refine((d) => d.phoneCountry !== "+66" || /^[689]\d{8}$/.test(d.phone), {
     path: ["phone"],
-    error: "เบอร์มือถือไทยต้องมี 9 หลักหลังตัด 0 และขึ้นต้นด้วย 6, 8 หรือ 9",
+    error:
+      "เบอร์มือถือไทยไม่ถูกต้อง — ใส่ 0 นำหน้าต้องมี 10 หลัก ไม่ใส่มี 9 หลัก และขึ้นต้นด้วย 06, 08 หรือ 09 (เช่น 0812345678)",
   })
   .refine((d) => d.phoneCountry.length - 1 + d.phone.length <= E164_MAX_DIGITS, {
     path: ["phone"],
