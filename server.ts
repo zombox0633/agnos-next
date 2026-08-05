@@ -53,8 +53,7 @@ app.prepare().then(() => {
     socket.on("patient:update", (raw: unknown) => {
       const id = socket.data.sessionId as string | undefined;
       if (!id) return;
-
-      console.log(patients);
+      // console.log(patients);
 
       const parsed = patientPatchSchema.safeParse(raw);
       if (!parsed.success) return; // ทิ้งเงียบ — client กรองมาชั้นหนึ่งแล้ว
@@ -74,7 +73,7 @@ app.prepare().then(() => {
     socket.on("patient:submit", (raw: unknown) => {
       const id = socket.data.sessionId as string | undefined;
       if (!id) return;
-      // ไม่เชื่อ client — validate ซ้ำทั้งก้อนก่อนเปลี่ยนสถานะ
+      // validate ซ้ำทั้งก้อนก่อนเปลี่ยนสถานะ
       const parsed = patientSubmitSchema.safeParse(raw);
       if (!parsed.success) return;
       const session: PatientSession = {
