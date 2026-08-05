@@ -3,6 +3,8 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  /* บอกเบราว์เซอร์ให้วาด native control (select popup, date picker) ตามธีม */
+  color-scheme: light;
   --background: #ffffff;
   --foreground: #171717;
   --border: #d1d1d1;
@@ -23,10 +25,25 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-destructive: var(--destructive);
   --color-grid-line: var(--grid-line);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-anuphan), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Typographic scale — Major Third (1.25) จากฐาน 1rem
+   ปรับเฉพาะ lg ขึ้นไป (xs/sm คงค่า default ของ Tailwind ไว้ให้อ่านง่าย)
+   line-height ไม่ต้อง override — default เป็น ratio ตามขนาดอยู่แล้ว */
+@theme {
+  --text-lg: 1.25rem;
+  --text-xl: 1.563rem;
+  --text-2xl: 1.953rem;
+  --text-3xl: 2.441rem;
+  --text-4xl: 3.052rem;
+  --text-5xl: 3.815rem;
+  --text-6xl: 4.768rem;
+  --text-7xl: 5.96rem;
 }
 
 .dark {
+  color-scheme: dark;
   --background: #0a0a0a;
   --foreground: #ededed;
   --border: #ffffff1a;

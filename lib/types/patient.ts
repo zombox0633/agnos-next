@@ -24,9 +24,12 @@ export type PatientForm = {
   address: string;
   preferredLanguage: preferredLanguageType;
   nationality: string;
+  ethnicity: string;
+  bloodGroup: bloodGroupType;
   emergencyContactName?: string | null;
   emergencyContactRelation?: string | null;
   religion?: religionType;
+  symptoms?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -57,6 +60,20 @@ export const LANGUAGE_OPTIONS = [
   { value: preferredLanguageType.CHINESE, label: "Chinese" },
   { value: preferredLanguageType.JAPANESE, label: "Japanese" },
   { value: preferredLanguageType.OTHER, label: "Other" },
+];
+
+export enum bloodGroupType {
+  A = 1,
+  B = 2,
+  AB = 3,
+  O = 4,
+}
+
+export const BLOOD_GROUP_OPTIONS = [
+  { value: bloodGroupType.A, label: "A" },
+  { value: bloodGroupType.B, label: "B" },
+  { value: bloodGroupType.AB, label: "AB" },
+  { value: bloodGroupType.O, label: "O" },
 ];
 
 export enum religionType {

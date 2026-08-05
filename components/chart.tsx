@@ -38,11 +38,11 @@ export function Cell({
   );
 }
 
-/** หัวหมวดแบบ editorial: "A ── ข้อมูลผู้ป่วย" */
-export function SectionRule({ no, title }: { no: string; title: string }) {
+/** หัวหมวดแบบ editorial: "── ข้อมูลผู้ป่วย" (ใส่ no ได้ถ้าต้องการเลขนำหน้า) */
+export function SectionRule({ no, title }: { no?: string; title: string }) {
   return (
     <div className="flex items-center gap-4 text-muted-foreground">
-      <span className="text-sm tabular-nums">{no}</span>
+      {no && <span className="text-sm tabular-nums">{no}</span>}
       <span aria-hidden className="h-px w-10 bg-grid-line" />
       <h2 className="text-sm font-normal tracking-widest uppercase">{title}</h2>
     </div>

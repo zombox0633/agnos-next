@@ -1,7 +1,12 @@
 import type { ChangeEventHandler } from "react";
 import dayjs from "dayjs";
 import { Cell, CellGrid, SectionRule } from "@/components/chart";
-import { GENDER_OPTIONS, LANGUAGE_OPTIONS, RELIGION_OPTIONS } from "@/lib/types/patient";
+import {
+  BLOOD_GROUP_OPTIONS,
+  GENDER_OPTIONS,
+  LANGUAGE_OPTIONS,
+  RELIGION_OPTIONS,
+} from "@/lib/types/patient";
 import { cn } from "@/lib/utils";
 import type { Draft } from "@/app/patient/service";
 
@@ -21,81 +26,94 @@ type FieldHandler = (
   name: keyof Draft,
 ) => ChangeEventHandler<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>;
 
-/**
- * ช่องกรอกส่วน B/C/D ใช้ร่วมกันสองหน้า — /patient ส่ง onField มาแก้ค่าได้,
- * /staff ไม่ส่ง onField + readOnly เพื่อโชว์ฟอร์มหน้าตาเดียวกันแบบแก้ไม่ได้
- * ทุกช่องผูก label ↔ input ด้วย htmlFor/id (a11y)
- */
-
-export function PatientFields({
-  value,
-  onField,
-  readOnly = false,
-}: {
+type FieldsProps = {
   value: Draft;
   onField?: FieldHandler;
   readOnly?: boolean;
-}) {
+};
+
+/**
+ * ส่วนชื่อ — gate ของฟอร์ม: /patient ให้กรอกและยืนยันก่อนจึงปลดล็อกส่วนอื่น,
+ * /staff ใช้โชว์หัวใบแบบอ่านอย่างเดียว
+ */
+export function NameFields({ value, onField, readOnly = false }: FieldsProps) {
+  const ph = (text: string) => (readOnly ? "" : text);
+
+  return (
+    <section className="flex flex-col gap-4">
+      <SectionRule title="ชื่อผู้ป่วย / Name" />
+      <CellGrid className="sm:grid-cols-3">
+        <Cell
+          htmlFor="firstName"
+          label={
+            <>
+              ชื่อ / First name
+              <Req />
+            </>
+          }
+        >
+          <input
+            id="firstName"
+            value={value.firstName}
+            onChange={onField?.("firstName")}
+            required={!readOnly}
+            readOnly={readOnly}
+            autoComplete="given-name"
+            placeholder={ph("กรอกชื่อจริง")}
+            className={inputCls}
+          />
+        </Cell>
+        <Cell htmlFor="middleName" label="ชื่อกลาง / Middle name">
+          <input
+            id="middleName"
+            value={value.middleName}
+            onChange={onField?.("middleName")}
+            readOnly={readOnly}
+            autoComplete="additional-name"
+            placeholder={ph("กรอกชื่อกลาง (ถ้ามี)")}
+            className={inputCls}
+          />
+        </Cell>
+        <Cell
+          htmlFor="lastName"
+          label={
+            <>
+              นามสกุล / Last name
+              <Req />
+            </>
+          }
+        >
+          <input
+            id="lastName"
+            value={value.lastName}
+            onChange={onField?.("lastName")}
+            required={!readOnly}
+            readOnly={readOnly}
+            autoComplete="family-name"
+            placeholder={ph("กรอกนามสกุล")}
+            className={inputCls}
+          />
+        </Cell>
+      </CellGrid>
+    </section>
+  );
+}
+
+/**
+ * ช่องกรอกส่วนที่เหลือ ใช้ร่วมกันสองหน้า — /patient ส่ง onField มาแก้ค่าได้,
+ * /staff ไม่ส่ง onField + readOnly เพื่อโชว์ฟอร์มหน้าตาเดียวกันแบบแก้ไม่ได้
+ * ทุกช่องผูก label ↔ input ด้วย htmlFor/id (a11y)
+ */
+export function PatientFields({ value, onField, readOnly = false }: FieldsProps) {
   // read-only ไม่ต้องมี placeholder ชวนกรอก — ช่องว่างคือว่างจริง
   const ph = (text: string) => (readOnly ? "" : text);
 
   return (
     <>
-      {/* B — ข้อมูลผู้ป่วย */}
+      {/* ข้อมูลผู้ป่วย */}
       <section className="flex flex-col gap-4">
-        <SectionRule no="B" title="ข้อมูลผู้ป่วย / Patient" />
+        <SectionRule title="ข้อมูลผู้ป่วย / Patient" />
         <CellGrid className="sm:grid-cols-3">
-          <Cell
-            htmlFor="firstName"
-            label={
-              <>
-                ชื่อ / First name
-                <Req />
-              </>
-            }
-          >
-            <input
-              id="firstName"
-              value={value.firstName}
-              onChange={onField?.("firstName")}
-              required={!readOnly}
-              readOnly={readOnly}
-              autoComplete="given-name"
-              placeholder={ph("กรอกชื่อจริง")}
-              className={inputCls}
-            />
-          </Cell>
-          <Cell htmlFor="middleName" label="ชื่อกลาง / Middle name">
-            <input
-              id="middleName"
-              value={value.middleName}
-              onChange={onField?.("middleName")}
-              readOnly={readOnly}
-              autoComplete="additional-name"
-              placeholder={ph("กรอกชื่อกลาง (ถ้ามี)")}
-              className={inputCls}
-            />
-          </Cell>
-          <Cell
-            htmlFor="lastName"
-            label={
-              <>
-                นามสกุล / Last name
-                <Req />
-              </>
-            }
-          >
-            <input
-              id="lastName"
-              value={value.lastName}
-              onChange={onField?.("lastName")}
-              required={!readOnly}
-              readOnly={readOnly}
-              autoComplete="family-name"
-              placeholder={ph("กรอกนามสกุล")}
-              className={inputCls}
-            />
-          </Cell>
           <Cell
             htmlFor="dateOfBirth"
             label={
@@ -161,13 +179,113 @@ export function PatientFields({
               className={inputCls}
             />
           </Cell>
+          <Cell
+            htmlFor="ethnicity"
+            label={
+              <>
+                เชื้อชาติ / Ethnicity
+                <Req />
+              </>
+            }
+          >
+            <input
+              id="ethnicity"
+              value={value.ethnicity}
+              onChange={onField?.("ethnicity")}
+              required={!readOnly}
+              readOnly={readOnly}
+              placeholder={ph("เช่น ไทย")}
+              className={inputCls}
+            />
+          </Cell>
+          <Cell
+            htmlFor="bloodGroup"
+            label={
+              <>
+                กรุ๊ปเลือด / Blood group
+                <Req />
+              </>
+            }
+          >
+            <select
+              id="bloodGroup"
+              value={value.bloodGroup}
+              onChange={onField?.("bloodGroup")}
+              required={!readOnly}
+              disabled={readOnly}
+              className={inputCls}
+            >
+              <option value="">{readOnly ? "—" : "— เลือก —"}</option>
+              {BLOOD_GROUP_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </Cell>
+          <Cell htmlFor="religion" label="ศาสนา / Religion">
+            <select
+              id="religion"
+              value={value.religion}
+              onChange={onField?.("religion")}
+              disabled={readOnly}
+              className={inputCls}
+            >
+              <option value="">{readOnly ? "—" : "— ไม่ระบุ —"}</option>
+              {RELIGION_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </Cell>
         </CellGrid>
       </section>
 
-      {/* C — การติดต่อ */}
+      {/* การติดต่อ */}
       <section className="flex flex-col gap-4">
-        <SectionRule no="C" title="การติดต่อ / Contact" />
+        <SectionRule title="การติดต่อ / Contact" />
         <CellGrid className="sm:grid-cols-2">
+          <Cell
+            className="sm:col-span-2"
+            htmlFor="phone"
+            label={
+              <>
+                เบอร์โทรศัพท์ผู้ป่วย / Phone no.
+                <Req />
+              </>
+            }
+          >
+            <div className="flex flex-wrap items-baseline gap-3 sm:gap-4">
+              <input
+                type="text"
+                inputMode="tel"
+                value={value.phoneCountry}
+                onChange={onField?.("phoneCountry")}
+                readOnly={readOnly}
+                aria-label="รหัสประเทศ (+ ตามด้วยตัวเลข 1-3 หลัก)"
+                placeholder={ph("+66")}
+                className="w-16 border-b border-border bg-transparent pb-1.5 tracking-widest tabular-nums transition-colors focus:border-foreground focus:outline-none"
+              />
+              <input
+                id="phone"
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                value={value.phone}
+                onChange={onField?.("phone")}
+                placeholder={ph(value.phoneCountry === "+66" ? "812345678" : "หมายเลขโทรศัพท์")}
+                required={!readOnly}
+                readOnly={readOnly}
+                className={cn(inputCls, "min-w-40 flex-1 tracking-[0.3em] tabular-nums")}
+              />
+            </div>
+            {!readOnly && (
+              <p className="text-xs text-muted-foreground">
+                เบอร์ไทยใส่ 0 นำหน้าได้ ระบบตัดให้ตอนส่งฟอร์ม
+              </p>
+            )}
+          </Cell>
           <Cell
             htmlFor="email"
             label={
@@ -239,9 +357,9 @@ export function PatientFields({
         </CellGrid>
       </section>
 
-      {/* D — ไม่บังคับ */}
+      {/* ข้อมูลเพิ่มเติม — ไม่บังคับ */}
       <section className="flex flex-col gap-4">
-        <SectionRule no="D" title="ข้อมูลเพิ่มเติม / Additional" />
+        <SectionRule title="ข้อมูลเพิ่มเติม / Additional" />
         <CellGrid className="sm:grid-cols-2">
           <Cell htmlFor="emergencyContactName" label="ผู้ติดต่อฉุกเฉิน / Emergency contact">
             <input
@@ -263,21 +381,16 @@ export function PatientFields({
               className={inputCls}
             />
           </Cell>
-          <Cell className="sm:col-span-2" htmlFor="religion" label="ศาสนา / Religion">
-            <select
-              id="religion"
-              value={value.religion}
-              onChange={onField?.("religion")}
-              disabled={readOnly}
-              className={inputCls}
-            >
-              <option value="">— ไม่ระบุ —</option>
-              {RELIGION_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+          <Cell className="sm:col-span-2" htmlFor="symptoms" label="อาการเบื้องต้น / Symptoms">
+            <textarea
+              id="symptoms"
+              rows={1}
+              value={value.symptoms}
+              onChange={onField?.("symptoms")}
+              readOnly={readOnly}
+              placeholder={ph("อธิบายอาการที่มาพบแพทย์ (ถ้ามี)")}
+              className={cn(inputCls, "resize-none")}
+            />
           </Cell>
         </CellGrid>
       </section>

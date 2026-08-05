@@ -87,14 +87,6 @@ app.prepare().then(() => {
       broadcastQueue();
     });
 
-    socket.on("patient:cancel", () => {
-      const id = socket.data.sessionId as string | undefined;
-      if (!id) return;
-      // ยกเลิก = ลบทิ้ง — ข้อมูลไม่สมบูรณ์ ไม่เก็บ ตามที่ตกลง
-      patients.delete(id);
-      broadcastQueue();
-    });
-
     // ---- ฝั่ง staff (ดูอย่างเดียว) ----
     socket.on("staff:join", () => {
       socket.join("staff");

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import dayjs from "dayjs";
 import { Cell, CellGrid, SectionRule } from "@/components/chart";
-import { PatientFields } from "@/components/patient-fields";
+import { NameFields, PatientFields } from "@/components/patient-fields";
 import { payloadToDraft, type SessionForm } from "@/app/patient/service";
 import { getSocket } from "@/lib/socket";
 import { PatientStatus } from "@/lib/types/patient";
@@ -72,13 +72,13 @@ export default function StaffPage() {
     <main
       id="main"
       tabIndex={-1}
-      className="mx-auto w-full max-w-6xl px-4 py-10 outline-none sm:px-6 sm:py-14"
+      className="mx-auto w-full px-4 py-10 outline-none sm:px-6 sm:py-14 lg:max-w-6xl"
     >
       <div className="border border-grid-line">
         <header className="flex flex-wrap items-end justify-between gap-3 border-b border-grid-line p-5 sm:p-6">
           <div className="flex flex-col gap-2">
             <h1 className="text-2xl sm:text-3xl">กระดานติดตามผู้ป่วย</h1>
-            <p className="text-xs tracking-[0.3em] text-muted-foreground uppercase">
+            <p className="text-sm tracking-[0.3em] text-muted-foreground uppercase">
               Real-time Monitor
             </p>
           </div>
@@ -93,13 +93,13 @@ export default function StaffPage() {
                 <Cell className="items-center justify-center gap-2 text-center">
                   <p className="text-sm text-muted-foreground">ยังไม่มีผู้ป่วยกำลังกรอกฟอร์ม</p>
                   <p className="text-xs text-muted-foreground">
-                    แถวจะเด้งขึ้นทันทีที่คนไข้ยืนยันเบอร์และเริ่มพิมพ์
+                    แถวจะเด้งขึ้นทันทีที่คนไข้ยืนยันชื่อและเริ่มพิมพ์
                   </p>
                 </Cell>
               </CellGrid>
             ) : (
               <CellGrid>
-                {sessions.map((s) => {
+                {sessions.map((s, i) => {
                   const ind = indicatorOf(s, now);
                   const name =
                     [s.form.firstName, s.form.lastName].filter(Boolean).join(" ") ||
@@ -116,7 +116,12 @@ export default function StaffPage() {
                         )}
                       >
                         <span className="flex items-center justify-between gap-3">
-                          <span className="truncate font-bold">{name}</span>
+                          <span className="flex min-w-0 items-baseline gap-2">
+                            <span className="text-xs text-muted-foreground tabular-nums">
+                              {String(i + 1).padStart(2, "0")}
+                            </span>
+                            <span className="truncate font-bold">{name}</span>
+                          </span>
                           <span
                             className={cn(
                               "flex shrink-0 items-center gap-2 px-2 py-0.5 text-xs tracking-widest uppercase",
@@ -127,8 +132,13 @@ export default function StaffPage() {
                             {ind.label}
                           </span>
                         </span>
-                        <span className="text-sm text-muted-foreground tabular-nums">
-                          {s.form.phone ? `${s.form.phoneCountry ?? "+66"} ${s.form.phone}` : "—"}
+                        <span className="flex items-center justify-between gap-3 text-sm text-muted-foreground tabular-nums">
+                          <span>
+                            {s.form.phone ? `${s.form.phoneCountry ?? "+66"} ${s.form.phone}` : "—"}
+                          </span>
+                          <span suppressHydrationWarning className="text-xs">
+                            อัปเดต {dayjs(s.updatedAt).format("HH:mm:ss")}
+                          </span>
                         </span>
                       </button>
                     </Cell>
@@ -152,6 +162,7 @@ export default function StaffPage() {
                   </span>
                 </div>
                 <fieldset disabled className="flex flex-col gap-10">
+                  <NameFields value={payloadToDraft(selected.form)} readOnly />
                   <PatientFields value={payloadToDraft(selected.form)} readOnly />
                 </fieldset>
               </>

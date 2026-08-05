@@ -6,7 +6,7 @@ import { Navbar } from "@/components/navbar";
 import { Toaster } from "@/components/toast";
 
 const anuphan = Anuphan({
-  variable: "--font-geist-sans",
+  variable: "--font-anuphan",
   subsets: ["latin", "thai"],
 });
 
@@ -32,8 +32,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full w-screen flex-col">
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
-          enableSystem
+          defaultTheme="light"
+          enableSystem={false}
           disableTransitionOnChange
         >
           <a
