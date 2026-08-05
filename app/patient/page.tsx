@@ -116,9 +116,19 @@ export default function PatientPage() {
       return;
     }
     clearTimeout(debounceTimer.current);
-    getSocket().emit("patient:submit", parsed.data);
-    setSubmitted(true);
-    toast.success("ส่งข้อมูลเรียบร้อย — เจ้าหน้าที่ได้รับแล้ว");
+    // ขึ้นสำเร็จเมื่อ server ยืนยัน (ack) เท่านั้น — สายหลุด/ตรวจไม่ผ่านต้องรู้ ไม่ใช่เงียบหาย
+    getSocket()
+      .timeout(5000)
+      .emit("patient:submit", parsed.data, (err: Error | null, ok?: boolean) => {
+        if (err || !ok) {
+          toast.error(
+            "ส่งไม่สำเร็จ — เชื่อมต่อเซิร์ฟเวอร์ไม่ได้หรือข้อมูลไม่ผ่านการตรวจ ลองอีกครั้ง",
+          );
+          return;
+        }
+        setSubmitted(true);
+        toast.success("ส่งข้อมูลเรียบร้อย — เจ้าหน้าที่ได้รับแล้ว");
+      });
   };
 
   // เริ่มใบใหม่หลังส่งแล้ว — ใบเดิมต้องคงอยู่บนจอ staff แค่ปลด session ในเครื่องแล้วขอ id ใหม่

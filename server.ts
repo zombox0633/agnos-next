@@ -52,11 +52,14 @@ app.prepare().then(() => {
 
     socket.on("patient:update", (raw: unknown) => {
       const id = socket.data.sessionId as string | undefined;
-      if (!id) return;
-      // console.log(patients);
+      if (!id || typeof raw !== "object" || raw === null) return;
 
-      const parsed = patientPatchSchema.safeParse(raw);
-      if (!parsed.success) return; // ทิ้งเงียบ — client กรองมาชั้นหนึ่งแล้ว
+      const patch: Partial<SessionForm> = {};
+      for (const [key, value] of Object.entries(raw)) {
+        const one = patientPatchSchema.safeParse({ [key]: value });
+        if (one.success) Object.assign(patch, one.data);
+      }
+      if (Object.keys(patch).length === 0) return;
 
       const session = patients.get(id) ?? {
         id,
@@ -64,18 +67,18 @@ app.prepare().then(() => {
         status: PatientStatus.OPEN,
         updatedAt: 0,
       };
-      session.form = { ...session.form, ...parsed.data };
+      session.form = { ...session.form, ...patch };
       session.updatedAt = Date.now();
       patients.set(id, session);
       broadcastQueue();
     });
 
-    socket.on("patient:submit", (raw: unknown) => {
+    socket.on("patient:submit", (raw: unknown, ack?: (ok: boolean) => void) => {
       const id = socket.data.sessionId as string | undefined;
-      if (!id) return;
-      // validate ซ้ำทั้งก้อนก่อนเปลี่ยนสถานะ
+      if (!id) return ack?.(false);
+
       const parsed = patientSubmitSchema.safeParse(raw);
-      if (!parsed.success) return;
+      if (!parsed.success) return ack?.(false);
       const session: PatientSession = {
         id,
         form: parsed.data,
@@ -85,6 +88,7 @@ app.prepare().then(() => {
       patients.set(id, session);
       socket.emit("session:sync", session);
       broadcastQueue();
+      ack?.(true);
     });
 
     // ---- ฝั่ง staff (ดูอย่างเดียว) ----

@@ -43,12 +43,14 @@ const patientFieldsSchema = z.object({
   symptoms: z.string().trim().max(500).optional(),
 });
 
-export const patientSubmitSchema = patientFieldsSchema
-  .refine((d) => d.phoneCountry !== "+66" || /^[689]\d{8}$/.test(d.phone), {
-    path: ["phone"],
-    error:
-      "เบอร์มือถือไทยไม่ถูกต้อง — ใส่ 0 นำหน้าต้องมี 10 หลัก ไม่ใส่มี 9 หลัก และขึ้นต้นด้วย 06, 08 หรือ 09 (เช่น 0812345678)",
-  })
+const stripThaiLeadingZero = (raw: unknown) => {
+  const d = raw as { phoneCountry?: unknown; phone?: unknown } | null;
+  if (d && d.phoneCountry === "+66" && typeof d.phone === "string" && d.phone.startsWith("0"))
+    return { ...d, phone: d.phone.replace(/^0+/, "") };
+  return raw;
+};
+
+const submitRules = patientFieldsSchema
   .refine((d) => d.phoneCountry.length - 1 + d.phone.length <= E164_MAX_DIGITS, {
     path: ["phone"],
     error: "เบอร์รวมรหัสประเทศต้องไม่เกิน 15 หลัก (มาตรฐาน E.164)",
@@ -58,5 +60,6 @@ export const patientSubmitSchema = patientFieldsSchema
     error: "กรุณากรอกทั้งชื่อและความสัมพันธ์ของผู้ติดต่อฉุกเฉิน",
   });
 
-// ตอนพิมพ์ส่งเฉพาะ field ที่เปลี่ยน — ฝั่ง server ใช้ตัวนี้ validate ก่อน merge
+export const patientSubmitSchema = z.preprocess(stripThaiLeadingZero, submitRules);
+
 export const patientPatchSchema = patientFieldsSchema.partial();

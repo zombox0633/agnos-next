@@ -72,7 +72,7 @@ type PatientSession = {
 
 1. **client รวบแล้วค่อยส่ง (debounce)** — เก็บช่องที่เปลี่ยนลง buffer แล้วรอ 300ms ก่อน emit ก้อนเดียว พิมพ์รัว ๆ ก็ไม่ spam server แต่เจ้าหน้าที่ยังรู้สึกว่า "เห็นตามทันที"
 2. **แปลงก่อนส่ง** — ค่าจาก input เป็น string ล้วน ถูกแปลงเป็น payload (enum เป็นตัวเลข, ค่าว่างถูกตัดทิ้งเพราะ schema ไม่รับ)
-3. **server ไม่เชื่อใคร** — ทุก patch ต้องผ่าน `patientPatchSchema.safeParse` ก่อน ไม่ผ่านก็ทิ้งเงียบ ๆ และ merge เฉพาะ `parsed.data` (Zod ตัด key แปลกปลอมทิ้งอัตโนมัติ) — กันทั้งข้อมูลขยะ, ค่าผิดชนิด และการปลอม `status`/`updatedAt` จาก client
+3. **server ไม่เชื่อใคร** — ทุก patch ถูกตรวจด้วย `patientPatchSchema` **ทีละช่อง**: ช่องที่ผ่านถูก merge ช่องที่ไม่ผ่านถูกทิ้งเงียบ ๆ (ช่องที่พิมพ์ค้าง เช่น email ไม่ครบรูป จะไม่ลากช่องดีใน batch เดียวกันหายไปด้วย) — Zod ตัด key แปลกปลอมทิ้ง กันทั้งข้อมูลขยะ ค่าผิดชนิด และการปลอม `status`/`updatedAt` จาก client
 4. **merge + ประทับเวลา** — รวม patch เข้า `session.form`, อัปเดต `updatedAt = Date.now()`
 5. **broadcast** — ส่ง `queue:sync` (คิวทั้งกระดาน) ให้ห้อง `staff` → ค่าใหม่ไหลเข้าฟอร์มสดของเจ้าหน้าที่ทีละช่อง
 
@@ -91,8 +91,8 @@ type PatientSession = {
 ### 5) Submit
 
 1. client ตรวจทั้งฟอร์มด้วย `patientSubmitSchema` ก่อน — ไม่ผ่านโชว์ error เป็น toast จบที่ client
-2. ผ่านแล้ว emit `patient:submit` พร้อมฟอร์มทั้งก้อน → **server ตรวจซ้ำทั้งก้อนอีกรอบ** (ไม่เชื่อผลจาก client) → ตั้ง `status = SUBMITTED`
-3. server ส่ง `session:sync` กลับคนไข้ (ยืนยันสถานะ) + `queue:sync` ให้เจ้าหน้าที่ → ชิปในคิวเปลี่ยนเป็น **Submitted**
+2. ผ่านแล้ว emit `patient:submit` พร้อมฟอร์มทั้งก้อน → **server ตรวจซ้ำทั้งก้อนอีกรอบ** (ไม่เชื่อผลจาก client; เบอร์ไทยติด 0 ถูกตัดที่ตัว schema เอง) → ตั้ง `status = SUBMITTED` แล้วตอบ **ack** กลับ
+3. client ขึ้น "ส่งเรียบร้อย" เมื่อได้ ack เท่านั้น (timeout 5 วิ = ขึ้น error ให้ลองใหม่ ไม่เงียบหาย) จากนั้น server ส่ง `session:sync` กลับคนไข้ + `queue:sync` ให้เจ้าหน้าที่ → ชิปในคิวเปลี่ยนเป็น **Submitted**
 4. ฝั่งคนไข้: ฟอร์มล็อกทั้งใบ ปุ่ม Edit name ถูกปิด และปุ่ม **New form** โผล่ที่ header
 
 ### 6) แก้ชื่อ / เริ่มใบใหม่

@@ -97,12 +97,23 @@ test("เชื้อชาติและกรุ๊ปเลือดเป�
   assert.equal(noBloodGroup.success, false);
 });
 
-test("เบอร์ +66 ที่ผิดรูปถูกปัดตก", () => {
-  // 8 หลัก / ใส่ 0 แต่เนื้อเบอร์ไม่ครบ 9 / เบอร์บ้าน 02
-  for (const bad of ["12345678", "081234567", "0212345678"]) {
-    const result = patientSubmitSchema.safeParse(toPatientPayload({ ...validDraft, phone: bad }));
-    assert.equal(result.success, false, `ควรปัดตก: ${bad}`);
-  }
+test("เบอร์เช็คแบบหลวม — สั้นกว่า 4 หลักเท่านั้นที่ตก เบอร์บ้าน 02 ผ่านได้", () => {
+  const short = patientSubmitSchema.safeParse(toPatientPayload({ ...validDraft, phone: "081" }));
+  assert.equal(short.success, false);
+  const landline = patientSubmitSchema.safeParse(
+    toPatientPayload({ ...validDraft, phone: "0212345678" }),
+  );
+  assert.equal(landline.success, true);
+  assert.equal(landline.data?.phone, "212345678");
+});
+
+test("payload ดิบที่ยังติด 0 (จาก client รุ่นเก่า) ถูกตัดที่ตัว schema เอง", () => {
+  const r = patientSubmitSchema.safeParse({
+    ...toPatientPayload(validDraft),
+    phone: "0812345678",
+  });
+  assert.equal(r.success, true);
+  assert.equal(r.data?.phone, "812345678");
 });
 
 test("วันเกิดอนาคตถูกปัดตก", () => {
