@@ -3,7 +3,7 @@ import dayjs from "dayjs";
 import { Cell, CellGrid, SectionRule } from "@/components/chart";
 import { GENDER_OPTIONS, LANGUAGE_OPTIONS, RELIGION_OPTIONS } from "@/lib/types/patient";
 import { cn } from "@/lib/utils";
-import type { Draft } from "@/app/patient/schema";
+import type { Draft } from "@/app/patient/service";
 
 export const inputCls =
   "w-full border-b border-border bg-transparent pb-1.5 transition-colors placeholder:text-muted-foreground/50 focus:border-foreground focus:outline-none";
@@ -223,7 +223,7 @@ export function PatientFields({
 
       {/* D — ไม่บังคับ */}
       <section className="flex flex-col gap-4">
-        <SectionRule no="D" title="ข้อมูลเพิ่มเติม / Additional — ไม่บังคับ / optional" />
+        <SectionRule no="D" title="ข้อมูลเพิ่มเติม / Additional" />
         <CellGrid className="sm:grid-cols-2">
           <Cell label="ผู้ติดต่อฉุกเฉิน / Emergency contact">
             <input

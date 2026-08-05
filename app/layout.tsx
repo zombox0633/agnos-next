@@ -11,8 +11,12 @@ const anuphan = Anuphan({
 });
 
 export const metadata: Metadata = {
-  title: "agnoshealth",
-  description: "agnoshealth test",
+  title: {
+    default: "agnos.",
+    template: "%s — agnos.",
+  },
+  description:
+    "ระบบฟอร์มข้อมูลผู้ป่วยและกระดานติดตามฝั่งเจ้าหน้าที่ sync กันแบบ real-time ผ่าน WebSocket",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

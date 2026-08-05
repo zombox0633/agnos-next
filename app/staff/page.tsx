@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import dayjs from "dayjs";
 import { Cell, CellGrid, SectionRule } from "@/components/chart";
 import { PatientFields } from "@/components/patient-fields";
+import { payloadToDraft, type SessionForm } from "@/app/patient/service";
 import { getSocket } from "@/lib/socket";
 import { PatientStatus } from "@/lib/types/patient";
 import { cn } from "@/lib/utils";
-import { payloadToDraft, type SessionForm } from "@/app/patient/schema";
 
 const IDLE_MS = 5000;
 
@@ -30,13 +30,13 @@ function indicatorOf(session: PatientSession, now: number) {
   if (now - session.updatedAt <= IDLE_MS)
     return {
       key: "filling",
-      label: "กำลังกรอก",
+      label: "Filling",
       chip: "border border-border text-foreground",
       dot: "animate-pulse bg-foreground",
     };
   return {
     key: "inactive",
-    label: `หยุดไป ${Math.max(0, Math.round((now - session.updatedAt) / 1000))} วิ`,
+    label: "Inactive",
     chip: "border border-border text-muted-foreground",
     dot: "border border-muted-foreground/60 bg-transparent",
   };
@@ -75,18 +75,18 @@ export default function StaffPage() {
           <div className="flex flex-col gap-2">
             <h1 className="text-2xl sm:text-3xl">กระดานติดตามผู้ป่วย</h1>
             <p className="text-xs tracking-[0.3em] text-muted-foreground uppercase">
-              Staff View — Real-time Monitor
+              Real-time Monitor
             </p>
           </div>
         </header>
 
-        <div className="grid gap-8 p-5 sm:p-6 lg:grid-cols-[minmax(300px,380px)_1fr]">
+        <div className="grid min-h-110 gap-8 p-5 sm:p-6 lg:grid-cols-[minmax(300px,380px)_1fr]">
           {/* คิวซ้าย */}
-          <section className="flex flex-col gap-4">
+          <section className="flex flex-col gap-10">
             <SectionRule no="01" title={`คิวผู้ป่วย / Queue (${sessions.length})`} />
             {sessions.length === 0 ? (
-              <CellGrid>
-                <Cell>
+              <CellGrid className="flex-1">
+                <Cell className="items-center justify-center gap-2 text-center">
                   <p className="text-sm text-muted-foreground">ยังไม่มีผู้ป่วยกำลังกรอกฟอร์ม</p>
                   <p className="text-xs text-muted-foreground">
                     แถวจะเด้งขึ้นทันทีที่คนไข้ยืนยันเบอร์และเริ่มพิมพ์
@@ -153,10 +153,10 @@ export default function StaffPage() {
             ) : (
               <>
                 <SectionRule no="02" title="รายละเอียด / Live Form" />
-                <CellGrid>
-                  <Cell>
+                <CellGrid className="flex-1">
+                  <Cell className="items-center justify-center text-center">
                     <p className="text-sm text-muted-foreground">
-                      เลือกผู้ป่วยจากคิวด้านซ้ายเพื่อดูฟอร์มแบบเรียลไทม์
+                      เลือกผู้ป่วยจากคิวด้านซ้ายเพื่อดูฟอร์ม
                     </p>
                   </Cell>
                 </CellGrid>

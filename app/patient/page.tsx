@@ -8,21 +8,19 @@ import buddhistEra from "dayjs/plugin/buddhistEra";
 import { Cell, CellGrid, SectionRule } from "@/components/chart";
 import { PatientFields, Req, inputCls } from "@/components/patient-fields";
 import { toast } from "@/components/toast";
+import { isPhoneValid, normalizeDialCode, normalizePhone, sanitizePhoneInput } from "@/lib/phone";
 import { getSocket } from "@/lib/socket";
 import { PatientStatus } from "@/lib/types/patient";
 import { cn } from "@/lib/utils";
+import { patientSubmitSchema } from "@/schema/patient-form";
 import {
   EMPTY_DRAFT,
-  isPhoneValid,
-  normalizeDialCode,
-  normalizePhone,
-  patientSubmitSchema,
   payloadToDraft,
   toPatientPatch,
   toPatientPayload,
   type Draft,
   type SessionForm,
-} from "./schema";
+} from "./service";
 
 dayjs.extend(buddhistEra);
 dayjs.locale("th");
@@ -82,13 +80,12 @@ export default function PatientPage() {
       emitPatch({ [name]: value });
     };
 
-  // ยืนยันเบอร์ = ข้อมูลก้อนแรกเข้าระบบ — แถวเกิดบนจอ staff ตั้งแต่ตรงนี้
+  // ยืนยันเบอร์ = ตัด 0 นำหน้าตรงนี้ (ไม่ใช่ตอนพิมพ์) แล้วข้อมูลก้อนแรกเข้าระบบ — แถวเกิดบนจอ staff
   const onConfirmPhone = () => {
+    const phone = normalizePhone(draft.phone, draft.phoneCountry);
+    setDraft((d) => ({ ...d, phone }));
     setConfirmed(true);
-    getSocket().emit(
-      "patient:update",
-      toPatientPatch({ phoneCountry: draft.phoneCountry, phone: draft.phone }),
-    );
+    getSocket().emit("patient:update", toPatientPatch({ phoneCountry: draft.phoneCountry, phone }));
   };
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -118,6 +115,24 @@ export default function PatientPage() {
     socket.emit("patient:join", {});
   };
 
+  // เริ่มใบใหม่หลังส่งแล้ว — ใบเดิม "ไม่ cancel" ต้องคงอยู่บนจอ staff แค่ปลด session ในเครื่องแล้วขอ id ใหม่
+  const onNewForm = () => {
+    const socket = getSocket();
+    clearTimeout(debounceTimer.current);
+    pendingPatch.current = {};
+    localStorage.removeItem(SESSION_KEY);
+    setDraft(EMPTY_DRAFT);
+    setConfirmed(false);
+    setSubmitted(false);
+    socket.emit("patient:join", {});
+  };
+
+  const status = submitted
+    ? { label: "Submitted", dot: "bg-foreground" }
+    : confirmed
+      ? { label: "Filling", dot: "animate-pulse bg-foreground" }
+      : { label: "Draft", dot: "bg-muted-foreground/40" };
+
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
       <form onSubmit={onSubmit} className="relative border border-grid-line">
@@ -128,7 +143,22 @@ export default function PatientPage() {
               Patient Intake Record
             </p>
           </div>
-          <div className="">
+          <div className="flex flex-col items-end gap-2">
+            <div className="flex items-center gap-2">
+              {submitted && (
+                <button
+                  type="button"
+                  onClick={onNewForm}
+                  className="bg-foreground px-4 py-1 text-xs tracking-widest text-background uppercase transition-colors hover:bg-foreground/80"
+                >
+                  New form
+                </button>
+              )}
+              <span className="flex items-center gap-2 border border-border px-3 py-1 text-xs tracking-widest uppercase">
+                <span aria-hidden className={cn("size-1.5 rounded-full", status.dot)} />
+                {status.label}
+              </span>
+            </div>
             <span suppressHydrationWarning className="text-xs text-muted-foreground tabular-nums">
               {dayjs().format("DD/MM/YYYY")}
             </span>
@@ -155,7 +185,11 @@ export default function PatientPage() {
                     onChange={(e) =>
                       setDraft((d) => {
                         const phoneCountry = normalizeDialCode(e.target.value);
-                        return { ...d, phoneCountry, phone: normalizePhone(d.phone, phoneCountry) };
+                        return {
+                          ...d,
+                          phoneCountry,
+                          phone: sanitizePhoneInput(d.phone, phoneCountry),
+                        };
                       })
                     }
                     disabled={confirmed || submitted}
@@ -171,7 +205,7 @@ export default function PatientPage() {
                     onChange={(e) =>
                       setDraft((d) => ({
                         ...d,
-                        phone: normalizePhone(e.target.value, d.phoneCountry),
+                        phone: sanitizePhoneInput(e.target.value, d.phoneCountry),
                       }))
                     }
                     placeholder={draft.phoneCountry === "+66" ? "812345678" : "หมายเลขโทรศัพท์"}
@@ -184,7 +218,7 @@ export default function PatientPage() {
                   />
                   {draft.phoneCountry === "+66" && !confirmed && (
                     <span className="text-xs text-muted-foreground tabular-nums">
-                      {draft.phone.length}/9
+                      {draft.phone.length}/{draft.phone.startsWith("0") ? 10 : 9}
                     </span>
                   )}
                   {!confirmed ? (
@@ -201,16 +235,18 @@ export default function PatientPage() {
                       type="button"
                       onClick={onChangePhone}
                       disabled={submitted}
-                      className="border border-border px-5 py-2 text-xs tracking-widest text-muted-foreground uppercase transition-colors hover:border-destructive hover:text-destructive"
+                      className="border border-border px-5 py-2 text-xs tracking-widest text-muted-foreground uppercase transition-colors hover:border-destructive hover:text-destructive disabled:pointer-events-none disabled:opacity-30"
                     >
                       Change number
                     </button>
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {confirmed
-                    ? `ยืนยันเบอร์ ${draft.phoneCountry} ${draft.phone} แล้ว — กด Change number หากต้องการเปลี่ยน (ข้อมูลที่กรอกจะถูกล้างและเริ่มใหม่)`
-                    : "กรอกรหัสประเทศ และเบอร์โทร แล้วกด Confirm • เบอร์ไทยใส่ 0 นำหน้าได้ ระบบตัดให้อัตโนมัติ"}
+                  {submitted
+                    ? "ส่งข้อมูลเรียบร้อยแล้ว — กด New form มุมขวาบนเพื่อเริ่มบันทึกใบใหม่"
+                    : confirmed
+                      ? `ยืนยันเบอร์ ${draft.phoneCountry} ${draft.phone} แล้ว — กด Change number หากต้องการเปลี่ยน (ข้อมูลที่กรอกจะถูกล้างและเริ่มใหม่)`
+                      : "กรอกรหัสประเทศ และเบอร์โทร แล้วกด Confirm • เบอร์ไทยใส่ 0 นำหน้าได้ ระบบจะตัดให้ตอนยืนยัน"}
                 </p>
               </Cell>
             </CellGrid>

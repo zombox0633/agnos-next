@@ -3,8 +3,9 @@ import { createServer } from "node:http";
 import { loadEnvConfig } from "@next/env";
 import next from "next";
 import { Server } from "socket.io";
+import { type SessionForm } from "./app/patient/service";
 import { PatientStatus } from "./lib/types/patient";
-import { patientPatchSchema, patientSubmitSchema, type SessionForm } from "./app/patient/schema";
+import { patientPatchSchema, patientSubmitSchema } from "./schema/patient-form";
 
 const dev = process.env.NODE_ENV !== "production";
 loadEnvConfig(process.cwd(), dev);
@@ -53,8 +54,10 @@ app.prepare().then(() => {
     socket.on("patient:update", (raw: unknown) => {
       const id = socket.data.sessionId as string | undefined;
       if (!id) return;
+
       const parsed = patientPatchSchema.safeParse(raw);
       if (!parsed.success) return; // ทิ้งเงียบ — client กรองมาชั้นหนึ่งแล้ว
+
       const session = patients.get(id) ?? {
         id,
         form: {},
