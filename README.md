@@ -23,7 +23,7 @@
 | `dayjs`                          | จัดรูปแบบวันที่ (locale ไทย) และกฎวันเกิด                                       |
 | `next-themes`                    | สลับธีมสว่าง/มืด                                                                |
 | `clsx`                           | รวม class แบบมีเงื่อนไข (`cn`)                                                  |
-| `tsx` (dev)                      | รัน custom server ที่เป็น TypeScript (`server.ts`)                              |
+| `tsx`                            | รัน custom server ที่เป็น TypeScript (`server.ts`) ทั้ง dev และ production      |
 
 เครื่องมือฝั่ง dev: TypeScript, ESLint 9, Prettier (+ Tailwind plugin), Husky + lint-staged, `node:test` สำหรับ unit test
 
@@ -48,6 +48,21 @@ npm start
 ```
 
 > โปรเจกต์นี้ใช้ custom Node server (`server.ts`) เพื่อให้ Socket.IO ใช้ HTTP server ตัวเดียวกับ Next.js — ต้อง deploy บนแพลตฟอร์มที่รัน Node process ค้างไว้ได้ (Render / Railway / Heroku) ส่วนแพลตฟอร์ม serverless อย่าง Vercel **ใช้ไม่ได้** เพราะเปิด WebSocket ค้างและถือ state ในหน่วยความจำไม่ได้
+
+### Deploy (Render)
+
+ค่าที่ตั้งบน Render — ตรงกับไฟล์ [`render.yaml`](render.yaml):
+
+| ช่อง          | ค่า                                          |
+| ------------- | -------------------------------------------- |
+| Runtime       | Node                                         |
+| Region        | Singapore                                    |
+| Build Command | `npm install --include=dev && npm run build` |
+| Start Command | `npm start`                                  |
+
+ไม่ต้องตั้ง Environment Variables เพิ่ม — Render ส่ง `PORT` มาให้เอง และ `server.ts` อ่านค่านั้นอยู่แล้ว
+
+> **ต้องมี `--include=dev` ใน Build Command** เพราะ Render ตั้ง `NODE_ENV=production` ให้อัตโนมัติ ซึ่งทำให้ `npm install` ข้าม devDependencies ทั้งหมด แต่ `next build` ต้องใช้ `typescript` และ `@tailwindcss/postcss` ที่อยู่ในนั้น — ถ้าไม่ใส่ build จะพังและเว็บจะขึ้น "Not Found"
 
 ## Scripts
 

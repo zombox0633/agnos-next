@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: agnos-next
+    runtime: node
+    region: singapore
+    plan: free
+    # --include=dev จำเป็น: Render ตั้ง NODE_ENV=production ให้เอง ซึ่งทำให้ npm ข้าม devDependencies
+    # แต่ next build ต้องใช้ typescript + @tailwindcss/postcss ที่อยู่ใน devDependencies
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /
