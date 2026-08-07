@@ -10,21 +10,27 @@ export function CellGrid({ children, className }: { children: ReactNode; classNa
   );
 }
 
-/** ช่องหนึ่งช่องในตาราง — label คือหัวข้อตัวเล็กแบบฟอร์มกระดาษ ส่ง htmlFor เพื่อผูกกับ input (a11y) */
+/**
+ * ช่องหนึ่งช่องในตาราง — label คือหัวข้อตัวเล็กแบบฟอร์มกระดาษ ส่ง htmlFor เพื่อผูกกับ input (a11y)
+ * flush = ตัด padding ของ Cell (เช่นช่องที่ยัดปุ่มเต็มพื้นที่) — อย่า override ด้วย p-0 ทาง className
+ * เพราะ cn เป็นแค่ clsx ไม่ได้ merge class ที่ชนกัน (p-4 ของ base จะชนะตามลำดับ CSS)
+ */
 export function Cell({
   label,
   htmlFor,
   children,
   className,
+  flush = false,
 }: {
   label?: ReactNode;
   htmlFor?: string;
   children: ReactNode;
   className?: string;
+  flush?: boolean;
 }) {
   const labelCls = "text-xs tracking-widest text-muted-foreground uppercase";
   return (
-    <div className={cn("flex flex-col gap-2 bg-background p-4 sm:p-5", className)}>
+    <div className={cn("flex flex-col gap-2 bg-background", !flush && "p-4 sm:p-5", className)}>
       {label &&
         (htmlFor ? (
           <label htmlFor={htmlFor} className={labelCls}>

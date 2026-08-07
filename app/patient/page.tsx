@@ -5,11 +5,13 @@ import Link from "next/link";
 import dayjs from "dayjs";
 import "dayjs/locale/th";
 import buddhistEra from "dayjs/plugin/buddhistEra";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { NameFields, PatientFields } from "@/components/patient-fields";
+import { patientStatusKey, StatusBadge } from "@/components/status-badge";
 import { toast } from "@/components/toast";
 import { normalizeDialCode, sanitizePhoneInput } from "@/lib/phone";
 import { getSocket } from "@/lib/socket";
-import { PatientStatus } from "@/lib/types/patient";
+import { PatientStatus, type PatientSession } from "@/lib/types/patient";
 import { cn } from "@/lib/utils";
 import { NAME_STRIP_RE, patientSubmitSchema } from "@/schema/patient-form";
 import {
@@ -18,7 +20,6 @@ import {
   toPatientPatch,
   toPatientPayload,
   type Draft,
-  type SessionForm,
 } from "./service";
 
 dayjs.extend(buddhistEra);
@@ -30,8 +31,11 @@ const DEBOUNCE_MS = 300;
 export default function PatientPage() {
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [confirmed, setConfirmed] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [formStatus, setFormStatus] = useState<PatientStatus>(PatientStatus.DRAFT);
+  const [askSubmit, setAskSubmit] = useState(false);
+  const [askNewForm, setAskNewForm] = useState(false);
 
+  const submitted = formStatus >= PatientStatus.OPEN;
   const nameValid = draft.firstName.trim() !== "" && draft.lastName.trim() !== "";
   const locked = !confirmed;
 
@@ -43,25 +47,31 @@ export default function PatientPage() {
     const socket = getSocket();
     const join = () =>
       socket.emit("patient:join", { sessionId: localStorage.getItem(SESSION_KEY) ?? undefined });
-    const onSession = (session: { id: string; form: SessionForm; status: PatientStatus }) => {
+    const onSession = (session: PatientSession) => {
       localStorage.setItem(SESSION_KEY, session.id);
       if (Object.keys(session.form).length > 0) {
         setDraft(payloadToDraft(session.form));
         setConfirmed(Boolean(session.form.firstName));
-        setSubmitted(session.status >= PatientStatus.SUBMITTED);
+        setFormStatus(session.status);
       }
+    };
+    // reconnect แล้ว join ใหม่ทุกครั้ง (server จำ socket เดิมไม่ได้)
+    // ทิ้ง patch ที่ socket.io ค้างคิวไว้ระหว่างหลุดก่อน — server อาจ restart แล้ว session เปลี่ยน id
+    // ถ้าปล่อยให้ยิงซ้ำ patch เก่าจะไปเปิดใบใหม่บนกระดาน staff เองทั้งที่ user ไม่ได้ทำอะไร
+    const rejoin = () => {
+      socket.sendBuffer = [];
+      join();
     };
     socket.on("session:sync", onSession);
     if (socket.connected) join();
-    socket.on("connect", join); // reconnect แล้ว join ใหม่ทุกครั้ง (server จำ socket เดิมไม่ได้)
+    socket.on("connect", rejoin);
     return () => {
       socket.off("session:sync", onSession);
-      socket.off("connect", join);
+      socket.off("connect", rejoin);
       clearTimeout(debounceTimer.current);
     };
   }, []);
 
-  // รวม field ที่เปลี่ยนไว้ แล้วยิงเป็นก้อนเดียวทุก 300ms — staff เห็นตามแทบทันทีโดยไม่ spam server
   const emitPatch = (patch: Partial<Draft>) => {
     Object.assign(pendingPatch.current, patch);
     clearTimeout(debounceTimer.current);
@@ -71,8 +81,6 @@ export default function PatientPage() {
     }, DEBOUNCE_MS);
   };
 
-  // gate ชื่อ: แก้ค่าในเครื่องอย่างเดียว ไม่ stream — แถวฝั่ง staff เกิดตอนกด Confirm
-  // กรองอักขระที่ไม่ใช่ตัวอักษรทิ้งตั้งแต่ตอนพิมพ์ (schema กันซ้ำอีกชั้นตอน submit)
   const setGateField =
     (name: keyof Draft) =>
     (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
@@ -88,6 +96,23 @@ export default function PatientPage() {
         patch = { phoneCountry, phone: sanitizePhoneInput(draft.phone, phoneCountry) };
       } else if (name === "phone") {
         patch = { phone: sanitizePhoneInput(e.target.value, draft.phoneCountry) };
+      } else if (name === "emergencyContactName") {
+        // ชื่อผู้ติดต่อใช้กติกาตัวอักษรเดียวกับชื่อผู้ป่วย (ความสัมพันธ์เป็น select ไม่ต้องกรอง)
+        patch = { emergencyContactName: e.target.value.replace(NAME_STRIP_RE, "") };
+      } else if (name === "emergencyContactPhoneCountry") {
+        // เบอร์ฉุกเฉินใช้ตัวกรองชุดเดียวกับเบอร์คนไข้
+        const dial = normalizeDialCode(e.target.value);
+        patch = {
+          emergencyContactPhoneCountry: dial,
+          emergencyContactPhone: sanitizePhoneInput(draft.emergencyContactPhone, dial),
+        };
+      } else if (name === "emergencyContactPhone") {
+        patch = {
+          emergencyContactPhone: sanitizePhoneInput(
+            e.target.value,
+            draft.emergencyContactPhoneCountry,
+          ),
+        };
       } else {
         patch = { [name]: e.target.value };
       }
@@ -108,6 +133,7 @@ export default function PatientPage() {
     );
   };
 
+  // กด Submit = ตรวจข้อมูลก่อน — ครบแล้วค่อยเปิดกล่องยืนยันกลางจอ ส่งจริงเมื่อยืนยัน
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const parsed = patientSubmitSchema.safeParse(toPatientPayload(draft));
@@ -115,39 +141,38 @@ export default function PatientPage() {
       toast.error(parsed.error.issues[0]?.message ?? "ข้อมูลไม่ถูกต้อง");
       return;
     }
+    setAskSubmit(true);
+  };
+
+  const confirmSubmit = () => {
+    setAskSubmit(false);
+    const parsed = patientSubmitSchema.safeParse(toPatientPayload(draft));
+    if (!parsed.success) return; // เพิ่งผ่านตอนเปิดกล่อง — กันไว้เฉย ๆ
     clearTimeout(debounceTimer.current);
     // ขึ้นสำเร็จเมื่อ server ยืนยัน (ack) เท่านั้น — สายหลุด/ตรวจไม่ผ่านต้องรู้ ไม่ใช่เงียบหาย
     getSocket()
       .timeout(5000)
       .emit("patient:submit", parsed.data, (err: Error | null, ok?: boolean) => {
         if (err || !ok) {
-          toast.error(
-            "ส่งไม่สำเร็จ — เชื่อมต่อเซิร์ฟเวอร์ไม่ได้หรือข้อมูลไม่ผ่านการตรวจ ลองอีกครั้ง",
-          );
+          toast.error("ส่งไม่สำเร็จ");
           return;
         }
-        setSubmitted(true);
-        toast.success("ส่งข้อมูลเรียบร้อย — เจ้าหน้าที่ได้รับแล้ว");
+        setFormStatus(PatientStatus.OPEN);
+        toast.success("ส่งข้อมูลเรียบร้อย");
       });
   };
 
-  // เริ่มใบใหม่หลังส่งแล้ว — ใบเดิมต้องคงอยู่บนจอ staff แค่ปลด session ในเครื่องแล้วขอ id ใหม่
   const onNewForm = () => {
+    setAskNewForm(false);
     const socket = getSocket();
     clearTimeout(debounceTimer.current);
     pendingPatch.current = {};
     localStorage.removeItem(SESSION_KEY);
     setDraft(EMPTY_DRAFT);
     setConfirmed(false);
-    setSubmitted(false);
+    setFormStatus(PatientStatus.DRAFT);
     socket.emit("patient:join", {});
   };
-
-  const status = submitted
-    ? { label: "Submitted", dot: "bg-foreground" }
-    : confirmed
-      ? { label: "Filling", dot: "animate-pulse bg-foreground" }
-      : { label: "Draft", dot: "bg-muted-foreground/40" };
 
   return (
     <main
@@ -168,16 +193,13 @@ export default function PatientPage() {
               {submitted && (
                 <button
                   type="button"
-                  onClick={onNewForm}
-                  className="bg-foreground px-4 py-1 text-xs tracking-widest text-background uppercase transition-colors hover:bg-foreground/80"
+                  onClick={() => setAskNewForm(true)}
+                  className="flex h-6 items-center bg-foreground px-4 text-xs tracking-widest text-background uppercase transition-colors hover:bg-foreground/80"
                 >
                   New form
                 </button>
               )}
-              <span className="flex items-center gap-2 border border-border px-3 py-1 text-xs tracking-widest uppercase">
-                <span aria-hidden className={cn("size-1.5 rounded-full", status.dot)} />
-                {status.label}
-              </span>
+              <StatusBadge status={patientStatusKey(formStatus)} />
             </div>
             <span suppressHydrationWarning className="text-xs text-muted-foreground tabular-nums">
               {dayjs().format("DD/MM/YYYY")}
@@ -251,6 +273,24 @@ export default function PatientPage() {
           </footer>
         </div>
       </form>
+
+      <ConfirmDialog
+        open={askSubmit}
+        title="ยืนยันการส่งข้อมูล"
+        description={`ส่งใบบันทึกของ ${draft.firstName} ${draft.lastName} ให้เจ้าหน้าที่ — ส่งแล้วใบนี้จะถูกล็อก แก้ไขไม่ได้อีก`}
+        confirmLabel="Submit"
+        onConfirm={confirmSubmit}
+        onCancel={() => setAskSubmit(false)}
+      />
+
+      <ConfirmDialog
+        open={askNewForm}
+        title="เริ่มบันทึกใบใหม่?"
+        description="ฟอร์มบนหน้าจอจะถูกล้างเพื่อเริ่มใบใหม่ — ใบที่ส่งไปแล้วยังอยู่กับเจ้าหน้าที่ตามเดิม"
+        confirmLabel="New form"
+        onConfirm={onNewForm}
+        onCancel={() => setAskNewForm(false)}
+      />
     </main>
   );
 }

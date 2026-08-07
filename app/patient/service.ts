@@ -1,5 +1,5 @@
 import { normalizePhone } from "@/lib/phone";
-import type { PatientForm } from "@/lib/types/patient";
+import type { SessionForm } from "@/lib/types/patient";
 
 // draft ฝั่ง UI เก็บเป็น string ล้วนตามที่ input คืนมา — แปลงผ่าน toPatientPayload/toPatientPatch ก่อนส่ง
 export const EMPTY_DRAFT = {
@@ -18,14 +18,13 @@ export const EMPTY_DRAFT = {
   bloodGroup: "",
   emergencyContactName: "",
   emergencyContactRelation: "",
+  emergencyContactPhoneCountry: "+66",
+  emergencyContactPhone: "",
   religion: "",
   symptoms: "",
 };
 
 export type Draft = typeof EMPTY_DRAFT;
-
-/** form ที่ server ถือ (payload shape: enum เป็นตัวเลข) */
-export type SessionForm = Partial<PatientForm> & { phoneCountry?: string };
 
 /** แปลง draft ทั้งก้อนเป็น payload: enum เป็นตัวเลข, optional ที่ว่างเป็น undefined */
 export function toPatientPayload(d: Draft) {
@@ -39,12 +38,27 @@ export function toPatientPayload(d: Draft) {
     bloodGroup: d.bloodGroup ? Number(d.bloodGroup) : undefined,
     middleName: d.middleName.trim() || undefined,
     emergencyContactName: d.emergencyContactName.trim() || undefined,
-    emergencyContactRelation: d.emergencyContactRelation.trim() || undefined,
+    emergencyContactRelation: d.emergencyContactRelation
+      ? Number(d.emergencyContactRelation)
+      : undefined,
+    // เบอร์ฉุกเฉินใช้กติกาเดียวกับเบอร์คนไข้ — +66 ตัด 0 นำหน้าตอนส่ง และไม่ส่งรหัสประเทศถ้าไม่มีเบอร์
+    emergencyContactPhoneCountry: d.emergencyContactPhone.trim()
+      ? d.emergencyContactPhoneCountry
+      : undefined,
+    emergencyContactPhone: d.emergencyContactPhone.trim()
+      ? normalizePhone(d.emergencyContactPhone, d.emergencyContactPhoneCountry)
+      : undefined,
     symptoms: d.symptoms.trim() || undefined,
   };
 }
 
-const ENUM_FIELDS = ["gender", "preferredLanguage", "religion", "bloodGroup"];
+const ENUM_FIELDS = [
+  "gender",
+  "preferredLanguage",
+  "religion",
+  "bloodGroup",
+  "emergencyContactRelation",
+];
 
 /** แปลง patch ระหว่างพิมพ์ — ponytail: ค่าว่างไม่ส่ง (schema ไม่รับ "") staff จะเห็นค่าล่าสุดที่ valid */
 export function toPatientPatch(patch: Partial<Draft>) {
@@ -74,7 +88,11 @@ export function payloadToDraft(form: SessionForm): Draft {
     ethnicity: form.ethnicity ?? "",
     bloodGroup: form.bloodGroup ? String(form.bloodGroup) : "",
     emergencyContactName: form.emergencyContactName ?? "",
-    emergencyContactRelation: form.emergencyContactRelation ?? "",
+    emergencyContactRelation: form.emergencyContactRelation
+      ? String(form.emergencyContactRelation)
+      : "",
+    emergencyContactPhoneCountry: form.emergencyContactPhoneCountry ?? "+66",
+    emergencyContactPhone: form.emergencyContactPhone ?? "",
     religion: form.religion ? String(form.religion) : "",
     symptoms: form.symptoms ?? "",
   };

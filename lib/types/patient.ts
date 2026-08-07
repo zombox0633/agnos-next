@@ -1,19 +1,22 @@
+/** form ที่ server ถือ (payload shape: enum เป็นตัวเลข) */
+export type SessionForm = Partial<PatientForm> & { phoneCountry?: string };
+
+/** ใบหนึ่งใบใน Map ของ server — server, /patient และ /staff อ้างตัวเดียวกัน */
 export type PatientSession = {
   id: string;
-  form: Partial<PatientForm>;
+  form: SessionForm;
   status: PatientStatus;
   updatedAt: number;
 };
 
 export enum PatientStatus {
-  OPEN = 1, // เปิดใบงาน ยันกรอกเสร็จ
-  SUBMITTED = 2, // คนไข้กดส่ง รอ staff
+  DRAFT = 1, // คนไข้กำลังกรอก ยังไม่ส่ง
+  OPEN = 2, // คนไข้กดส่งแล้ว เปิดใบงานรอ staff
   IN_PROGRESS = 3, // staff รับเรื่อง กำลังตรวจ
   CLOSED = 4, // ปิดงาน
 }
 
 export type PatientForm = {
-  id: string;
   phone: string;
   email: string;
   firstName: string;
@@ -27,11 +30,11 @@ export type PatientForm = {
   ethnicity: string;
   bloodGroup: bloodGroupType;
   emergencyContactName?: string | null;
-  emergencyContactRelation?: string | null;
+  emergencyContactRelation?: RelationType;
+  emergencyContactPhoneCountry?: string;
+  emergencyContactPhone?: string | null;
   religion?: religionType;
   symptoms?: string | null;
-  createdAt: string;
-  updatedAt: string;
 };
 
 export enum genderType {
@@ -90,4 +93,17 @@ export const RELIGION_OPTIONS = [
   { value: religionType.MUSLIM, label: "Muslim" },
   { value: religionType.HINDU, label: "Hindu" },
   { value: religionType.OTHER, label: "Other" },
+];
+
+export enum RelationType {
+  FAMILY = 1,
+  FRIEND = 2,
+  WORK = 3,
+  OTHER = 4,
+}
+export const RELATION_OPTIONS = [
+  { value: RelationType.FAMILY, label: "Family" },
+  { value: RelationType.FRIEND, label: "Friend" },
+  { value: RelationType.WORK, label: "Work" },
+  { value: RelationType.OTHER, label: "Other" },
 ];

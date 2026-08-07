@@ -25,8 +25,8 @@ const patients = new Map<string, PatientSession>(); // key = sessionId (uuid ท
 type PatientSession = {
   id: string;
   form: SessionForm; // ข้อมูลฟอร์มเท่าที่กรอกมาแล้ว (enum เป็นตัวเลข)
-  status: PatientStatus; // OPEN | SUBMITTED
-  updatedAt: number; // เวลาแตะล่าสุด — ใช้คำนวณ Filling/Inactive ฝั่ง staff
+  status: PatientStatus; // วงจรเดินหน้าอย่างเดียว: DRAFT → OPEN → IN_PROGRESS → CLOSED
+  updatedAt: number; // เวลาแตะล่าสุด — ใช้คำนวณ Draft/Inactive ฝั่ง staff
 };
 ```
 
@@ -36,19 +36,20 @@ type PatientSession = {
 
 ### client → server
 
-| event            | payload                   | ใครส่ง / เมื่อไหร่                                     |
-| ---------------- | ------------------------- | ------------------------------------------------------ |
-| `patient:join`   | `{ sessionId? }`          | คนไข้ ตอนเปิดหน้า / reconnect / ขอใบใหม่               |
-| `patient:update` | patch เฉพาะช่องที่เปลี่ยน | คนไข้ ตอนยืนยันชื่อ และทุกการพิมพ์ (debounce 300ms)    |
-| `patient:submit` | ฟอร์มทั้งก้อน             | คนไข้ ตอนกด Submit                                     |
-| `staff:join`     | —                         | เจ้าหน้าที่ ตอนเปิดหน้า / reconnect (เข้าห้อง `staff`) |
+| event            | payload                   | ใครส่ง / เมื่อไหร่                                                                                                      |
+| ---------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `patient:join`   | `{ sessionId? }`          | คนไข้ ตอนเปิดหน้า / reconnect / ขอใบใหม่                                                                                |
+| `patient:update` | patch เฉพาะช่องที่เปลี่ยน | คนไข้ ตอนยืนยันชื่อ และทุกการพิมพ์ (debounce 300ms)                                                                     |
+| `patient:submit` | ฟอร์มทั้งก้อน             | คนไข้ ตอนกด Submit                                                                                                      |
+| `staff:join`     | —                         | เจ้าหน้าที่ ตอนเปิดหน้า / reconnect (เข้าห้อง `staff`)                                                                  |
+| `staff:status`   | `{ id, status }`          | เจ้าหน้าที่ กดรับเรื่อง (OPEN → IN_PROGRESS) หรือปิดงานหลังตรวจแล้ว (IN_PROGRESS → CLOSED) — เปลี่ยนแค่สถานะ ใบไม่ถูกลบ |
 
 ### server → client
 
-| event          | payload            | ส่งถึงใคร                          |
-| -------------- | ------------------ | ---------------------------------- |
-| `session:sync` | `PatientSession`   | เฉพาะ socket ของคนไข้เจ้าของใบนั้น |
-| `queue:sync`   | `PatientSession[]` | ทุก socket ในห้อง `staff`          |
+| event          | payload            | ส่งถึงใคร                                                                  |
+| -------------- | ------------------ | -------------------------------------------------------------------------- |
+| `session:sync` | `PatientSession`   | room ของใบนั้น (ทุกแท็บของเจ้าของใบ) — ตอน join / submit / staff ขยับสถานะ |
+| `queue:sync`   | `PatientSession[]` | ทุก socket ในห้อง `staff`                                                  |
 
 ## เส้นทางชีวิตของใบหนึ่งใบ (ละเอียดทีละขั้น)
 
@@ -80,20 +81,23 @@ type PatientSession = {
 
 หน้า staff เดิน `setInterval` ทุก 1 วินาที เทียบเวลาปัจจุบันกับ `updatedAt` ของแต่ละใบ:
 
-| Indicator     | เงื่อนไข                                  |
-| ------------- | ----------------------------------------- |
-| **Submitted** | `status = SUBMITTED`                      |
-| **Filling**   | `status = OPEN` และหยุดพิมพ์มา ≤ 5 วินาที |
-| **Inactive**  | `status = OPEN` และหยุดพิมพ์มา > 5 วินาที |
+| Indicator       | เงื่อนไข                                   |
+| --------------- | ------------------------------------------ |
+| **Closed**      | `status = CLOSED`                          |
+| **In progress** | `status = IN_PROGRESS`                     |
+| **Submitted**   | `status = OPEN`                            |
+| **Draft**       | `status = DRAFT` และหยุดพิมพ์มา ≤ 5 วินาที |
+| **Inactive**    | `status = DRAFT` และหยุดพิมพ์มา > 5 วินาที |
 
 วิธีนี้ทำให้ server ไม่ต้องตั้ง timer ต่อคนไข้เลยแม้แต่ตัวเดียว — คนไข้ปิดแท็บ/เน็ตหลุด server ก็ไม่ต้องรู้ เพราะ `updatedAt` ที่ค้างอยู่จะทำให้ indicator กลายเป็น Inactive เองบนจอเจ้าหน้าที่
 
 ### 5) Submit
 
 1. client ตรวจทั้งฟอร์มด้วย `patientSubmitSchema` ก่อน — ไม่ผ่านโชว์ error เป็น toast จบที่ client
-2. ผ่านแล้ว emit `patient:submit` พร้อมฟอร์มทั้งก้อน → **server ตรวจซ้ำทั้งก้อนอีกรอบ** (ไม่เชื่อผลจาก client; เบอร์ไทยติด 0 ถูกตัดที่ตัว schema เอง) → ตั้ง `status = SUBMITTED` แล้วตอบ **ack** กลับ
+2. ผ่านแล้วมีกล่องยืนยันกลางจอกันส่งพลาด — ยืนยันแล้วจึง emit `patient:submit` พร้อมฟอร์มทั้งก้อน → **server ตรวจซ้ำทั้งก้อนอีกรอบ** (ไม่เชื่อผลจาก client; เบอร์ไทยติด 0 ถูกตัดที่ตัว schema เอง) → ตั้ง `status = OPEN` แล้วตอบ **ack** กลับ
 3. client ขึ้น "ส่งเรียบร้อย" เมื่อได้ ack เท่านั้น (timeout 5 วิ = ขึ้น error ให้ลองใหม่ ไม่เงียบหาย) จากนั้น server ส่ง `session:sync` กลับคนไข้ + `queue:sync` ให้เจ้าหน้าที่ → ชิปในคิวเปลี่ยนเป็น **Submitted**
 4. ฝั่งคนไข้: ฟอร์มล็อกทั้งใบ ปุ่ม Edit name ถูกปิด และปุ่ม **New form** โผล่ที่ header
+5. ฝั่งเจ้าหน้าที่: ใบที่ส่งแล้วมีปุ่ม **In progress** (รับเรื่อง) และเมื่อรับแล้วจึงมีปุ่ม **Close** (ปิดงาน — ต้องผ่านการตรวจก่อนถึงปิดได้ server เป็นคนคุมกติกา) ทุกครั้งที่กด server ยิง `session:sync` เข้า room ของใบ → หน้าจอคนไข้เห็นสถานะขยับทันทีโดยไม่ต้องรีเฟรช
 
 ### 6) แก้ชื่อ / เริ่มใบใหม่
 
@@ -135,7 +139,7 @@ sequenceDiagram
     S-->>F: queue:sync (ค่าไหลเข้าฟอร์มสด)
   end
 
-  Note over F: ticker 1 วิ คำนวณ Filling/Inactive จาก updatedAt
+  Note over F: ticker 1 วิ คำนวณ Draft/Inactive จาก updatedAt
 
   Note over P: กด Submit
   P->>S: patient:submit (ฟอร์มทั้งก้อน)
@@ -154,7 +158,7 @@ sequenceDiagram
 
 `patient:join` แค่แจกกุญแจ ยังไม่เขียนลง `Map` — ใบเกิดจริงตอน `patient:update` ก้อนแรก (= ตอนยืนยันชื่อ) กระดานเจ้าหน้าที่จึงไม่มีแถวว่างจากคนที่เปิดหน้าเล่นแล้วปิดหนี
 
-### 3. Filling/Inactive คำนวณฝั่ง staff — server ไม่มี timer
+### 3. Draft/Inactive คำนวณฝั่ง staff — server ไม่มี timer
 
 server แค่ประทับ `updatedAt` ทุกครั้งที่มีข้อมูลเข้า ที่เหลือเป็นเรื่องของหน้า staff — ต่อให้มีคนไข้พันคน server ก็มี timer เป็นศูนย์ และไม่ต้องดักจับ disconnect ให้ยุ่ง
 
@@ -168,3 +172,4 @@ client validate เพื่อ UX (แจ้ง error เร็ว) แต่ s
 - **Instance เดียว** — `Map` ผูกกับ process ถ้า scale หลายเครื่องต้องใช้ Socket.IO adapter (เช่น Redis)
 - **`/staff` ไม่มีระบบยืนยันตัวตน** — อยู่นอกขอบเขตโจทย์
 - **ค่าที่ถูกลบจนว่างไม่ propagate** — patch ค่าว่างถูกตัดทิ้ง (schema ไม่รับ) เจ้าหน้าที่จะเห็นค่าล่าสุดที่ valid ค้างไว้จนกว่าจะพิมพ์ค่าใหม่
+- **ใบงานไม่มีการลบ** — ทุกสถานะรวมทั้ง Closed ค้างใน `Map` จนกว่า server จะ restart คิวจึงยาวขึ้นเรื่อย ๆ ระหว่างวัน (pagination ช่วยฝั่งจอ แต่ payload broadcast โตตามจำนวนใบ) และปิดงานแล้วเปลี่ยนสถานะกลับไม่ได้ (ไม่มีปุ่ม reopen มีแค่กล่องยืนยันกันมือลั่น)

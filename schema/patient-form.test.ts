@@ -123,13 +123,34 @@ test("วันเกิดอนาคตถูกปัดตก", () => {
   assert.equal(result.success, false);
 });
 
-test("emergency contact ต้องครบคู่หรือเว้นทั้งคู่", () => {
-  const half = toPatientPayload({ ...validDraft, emergencyContactName: "สมหญิง" });
-  assert.equal(patientSubmitSchema.safeParse(half).success, false);
-  const both = toPatientPayload({
+test("emergency contact ต้องครบทั้งชื่อ ความสัมพันธ์ เบอร์ — หรือเว้นว่างทั้งหมด", () => {
+  const half = toPatientPayload({
     ...validDraft,
     emergencyContactName: "สมหญิง",
-    emergencyContactRelation: "พี่สาว",
+    emergencyContactRelation: "1",
   });
-  assert.equal(patientSubmitSchema.safeParse(both).success, true);
+  assert.equal(patientSubmitSchema.safeParse(half).success, false);
+  const full = toPatientPayload({
+    ...validDraft,
+    emergencyContactName: "สมหญิง",
+    emergencyContactRelation: "1",
+    emergencyContactPhone: "0812345679",
+  });
+  assert.equal(patientSubmitSchema.safeParse(full).success, true);
+});
+
+test("emergency contact คุมชนิดข้อมูล — ชื่อห้ามมีตัวเลข ความสัมพันธ์ต้องอยู่ในตัวเลือก เบอร์ต้องเป็นตัวเลข", () => {
+  const full = {
+    ...validDraft,
+    emergencyContactName: "สมหญิง",
+    emergencyContactRelation: "1",
+    emergencyContactPhone: "0812345679",
+  };
+  const bad = (patch: Partial<typeof full>) =>
+    patientSubmitSchema.safeParse(toPatientPayload({ ...full, ...patch })).success;
+
+  assert.equal(bad({}), true); // ชุดครบถูกต้องผ่านก่อน กันเทสหลอก
+  assert.equal(bad({ emergencyContactName: "สมหญิง123" }), false);
+  assert.equal(bad({ emergencyContactRelation: "99" }), false); // นอกตัวเลือก RelationType
+  assert.equal(bad({ emergencyContactPhone: "โทรหาแม่" }), false);
 });

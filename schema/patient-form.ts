@@ -5,15 +5,15 @@ import {
   bloodGroupType,
   genderType,
   preferredLanguageType,
+  RelationType,
   religionType,
 } from "@/lib/types/patient";
 
 const required = (message: string) => z.string().trim().min(1, message).max(50);
 
-// ชื่อ: ตัวอักษรทุกภาษา (รวม CJK — ฟอร์มรองรับคนไข้ต่างชาติ) เว้นวรรค และ . ' - เท่านั้น
 // \p{M} คือสระ/วรรณยุกต์แบบ combining เช่น  ี  ่ ของไทย
 const NAME_RE = /^[\p{L}\p{M} .'-]+$/u;
-/** ใช้กรองระหว่างพิมพ์ฝั่ง input — ตัวที่ไม่อนุญาตถูกตัดทิ้งทันที */
+
 export const NAME_STRIP_RE = /[^\p{L}\p{M} .'-]/gu;
 const name = (message: string) =>
   required(message).regex(NAME_RE, "ชื่อใช้ได้เฉพาะตัวอักษร เว้นวรรค และเครื่องหมาย . ' -");
@@ -37,8 +37,14 @@ const patientFieldsSchema = z.object({
   nationality: required("กรุณากรอกสัญชาติ"),
   ethnicity: required("กรุณากรอกเชื้อชาติ"),
   bloodGroup: z.enum(bloodGroupType, "กรุณาเลือกกรุ๊ปเลือด"),
-  emergencyContactName: z.string().trim().max(50).optional(),
-  emergencyContactRelation: z.string().trim().max(50).optional(),
+  emergencyContactName: name("").optional(), // กติกาตัวอักษรเดียวกับชื่อผู้ป่วย
+  emergencyContactRelation: z.enum(RelationType).optional(),
+  // เบอร์ฉุกเฉินหน้าตา/กติกาเดียวกับเบอร์คนไข้ (รหัสประเทศแยกช่อง)
+  emergencyContactPhoneCountry: z.string().regex(DIAL_CODE_RE, "รหัสประเทศไม่ถูกต้อง").optional(),
+  emergencyContactPhone: z
+    .string()
+    .regex(/^\d{4,14}$/, "เบอร์ผู้ติดต่อฉุกเฉินไม่ถูกต้อง")
+    .optional(),
   religion: z.enum(religionType).optional(),
   symptoms: z.string().trim().max(500).optional(),
 });
@@ -55,10 +61,31 @@ const submitRules = patientFieldsSchema
     path: ["phone"],
     error: "เบอร์รวมรหัสประเทศต้องไม่เกิน 15 หลัก (มาตรฐาน E.164)",
   })
-  .refine((d) => !d.emergencyContactName === !d.emergencyContactRelation, {
-    path: ["emergencyContactRelation"],
-    error: "กรุณากรอกทั้งชื่อและความสัมพันธ์ของผู้ติดต่อฉุกเฉิน",
-  });
+  .refine(
+    (d) =>
+      !d.emergencyContactPhone ||
+      (d.emergencyContactPhoneCountry ?? "+66").length - 1 + d.emergencyContactPhone.length <=
+        E164_MAX_DIGITS,
+    {
+      path: ["emergencyContactPhone"],
+      error: "เบอร์รวมรหัสประเทศต้องไม่เกิน 15 หลัก (มาตรฐาน E.164)",
+    },
+  )
+  .refine(
+    // ชุดผู้ติดต่อฉุกเฉิน: กรอกต้องครบทั้งชื่อ ความสัมพันธ์ เบอร์ — หรือเว้นว่างทั้งหมด
+    (d) => {
+      const filled = [
+        d.emergencyContactName,
+        d.emergencyContactRelation,
+        d.emergencyContactPhone,
+      ].filter((v) => v !== undefined).length;
+      return filled === 0 || filled === 3;
+    },
+    {
+      path: ["emergencyContactRelation"],
+      error: "ผู้ติดต่อฉุกเฉินต้องกรอกชื่อ ความสัมพันธ์ และเบอร์โทรให้ครบ หรือเว้นว่างทั้งหมด",
+    },
+  );
 
 export const patientSubmitSchema = z.preprocess(stripThaiLeadingZero, submitRules);
 
