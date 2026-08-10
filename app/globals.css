@@ -54,6 +54,14 @@
   --grid-line: #ffffff33;
 }
 
+/* ฟอร์มที่กดส่งแล้วไม่ผ่าน (.show-errors) — ช่องที่ยังไม่ถูกต้องขีดเส้นล่างแดงแทน popup ของเบราว์เซอร์
+   อิง :invalid ของ native constraint (required/type/pattern/minlength) จึงหายเองทันทีที่กรอกถูก */
+.show-errors input:invalid,
+.show-errors select:invalid,
+.show-errors textarea:invalid {
+  border-color: var(--destructive);
+}
+
 /* toast เด้งขึ้นจากล่าง — ปิดเมื่อผู้ใช้ขอลดการเคลื่อนไหว */
 @keyframes toast-in {
   from {

@@ -1,13 +1,14 @@
 # agnos. — Real-time Patient Intake
 
-ระบบฟอร์มข้อมูลผู้ป่วยแบบ real-time: คนไข้กรอกฟอร์มหน้าเดียว เจ้าหน้าที่เห็นข้อมูลไหลเข้ากระดานสด ๆ ทีละช่องผ่าน WebSocket พร้อม indicator สถานะรายคน (**Filling / Inactive / Submitted**)
+ระบบฟอร์มข้อมูลผู้ป่วยแบบ real-time: คนไข้กรอกฟอร์มหน้าเดียว เจ้าหน้าที่เห็นข้อมูลไหลเข้ากระดานสด ๆ ทีละช่องผ่าน WebSocket พร้อม indicator สถานะรายคน (**Draft / Inactive / Submitted / In progress / Closed**)
 
 **Live demo:** _(จะเพิ่มหลัง deploy)_
 
 ## ฟีเจอร์
 
 - **ฟอร์มผู้ป่วย (`/patient`)** — เริ่มจากกรอกและยืนยันชื่อ-นามสกุลก่อน จึงจะปลดล็อกส่วนที่เหลือของฟอร์ม ส่วนเบอร์โทรอยู่ในหมวดการติดต่อ (รองรับรหัสประเทศตามมาตรฐาน E.164, เบอร์ไทยใส่ 0 นำหน้าได้ ระบบตัดให้ตอนส่งฟอร์ม) มี validation ฝั่ง client ด้วย Zod, toast แจ้งผล, สถานะใบที่ header และ UI สไตล์ใบเวชระเบียน
-- **กระดานเจ้าหน้าที่ (`/staff`)** — คิวรวมของทุกใบที่กำลังกรอก แต่ละแถวแสดงชื่อ เบอร์โทร และ indicator แบบ real-time: **Filling** (พิมพ์ภายใน 5 วินาทีล่าสุด) / **Inactive** (หยุดพิมพ์) / **Submitted** (ส่งแล้ว) คลิกแถวเพื่อดูฟอร์มเต็มแบบอ่านอย่างเดียว ค่าอัปเดตตามคนไข้ทีละช่อง
+- **ที่อยู่แบบเติมอัตโนมัติ** — กรอกบ้านเลขที่ + รหัสไปรษณีย์ครบ 5 หลัก ระบบเติมจังหวัด/อำเภอและตัวเลือกตำบลให้เอง (แนวเดียวกับ jquery.Thailand.js — ใช้ข้อมูลจาก [thailand-geography-json](https://github.com/thailand-geography-data/thailand-geography-json) (MIT) เก็บแบบ compact ~315KB โหลด lazy เฉพาะหน้ากรอก)
+- **กระดานเจ้าหน้าที่ (`/staff`)** — คิวรวมแบ่งหน้า (10 ใบ/หน้า) แต่ละแถวแสดงชื่อ เบอร์โทร และ indicator แบบ real-time: **Draft** (กำลังกรอก) / **Inactive** (หยุดพิมพ์) / **Submitted** (ส่งแล้ว) / **In progress** (รับเรื่องแล้ว) / **Closed** (ปิดงาน) คลิกแถวเพื่อดูฟอร์มเต็มแบบอ่านอย่างเดียว ใบที่ส่งแล้วกด **In progress** เพื่อรับเรื่อง และเมื่อตรวจแล้วจึงกด **Close** ได้ — สถานะขยับไปโชว์บนหน้าฟอร์มของคนไข้ทันที
 - **Real-time sync** — การพิมพ์ถูก debounce (300ms) แล้วส่งเป็น patch เฉพาะช่องที่เปลี่ยน server ตรวจด้วย Zod ก่อน merge ลง session ในหน่วยความจำ แล้ว broadcast ให้เจ้าหน้าที่ทุกคนทันทีผ่าน Socket.IO
 - **Resume session** — `sessionId` ที่ server ออกให้ถูกเก็บใน `localStorage` รีเฟรชหรือปิดเปิดใหม่ ข้อมูลที่กรอกค้างไว้กลับมาครบ และหลังส่งแล้วกด **New form** เพื่อเริ่มใบใหม่ได้ โดยใบเดิมยังคงอยู่บนกระดานเจ้าหน้าที่
 - Responsive (มือถือ → เดสก์ท็อป), ธีมสว่าง/มืด, label ไทย/อังกฤษ
@@ -89,6 +90,8 @@ components/
   navbar.tsx, toast.tsx   ส่วนประกอบของแอป
 lib/
   phone.ts                กฎรหัสประเทศ E.164 + normalize เบอร์โทร
+  thai-address.ts         ค้นตำบล/อำเภอ/จังหวัดจากรหัสไปรษณีย์ (โหลดข้อมูล lazy)
+  data/thai-address.json  ชุดข้อมูลที่อยู่ไทยแบบ compact — refresh ด้วย node scripts/build-thai-address.mjs
   socket.ts               Socket.IO client (singleton)
   types/patient.ts        Type และ enum ของโดเมน
 docs/realtime-flow.md     Event contract, flow ละเอียด และเหตุผลการออกแบบ
@@ -101,10 +104,11 @@ Socket.IO server ตัวเดียวถือ state ทั้งหมด�
 1. หน้า patient เชื่อมต่อพร้อม `sessionId` ที่เก็บไว้ (หรือรับ id ใหม่จาก server)
 2. การยืนยันชื่อ-นามสกุลคือ `patient:update` ก้อนแรก — แถวโผล่บนกระดานเจ้าหน้าที่ทันที ณ จุดนั้น
 3. ทุกการพิมพ์ถูก debounce แล้วส่งเป็น patch — server ตรวจด้วย Zod ก่อน merge, ประทับเวลา `updatedAt` แล้ว broadcast คิวให้ห้อง `staff`
-4. ฝั่งเจ้าหน้าที่คำนวณ indicator **Filling / Inactive** เองจาก `updatedAt` ของแต่ละ session — server ไม่ต้องตั้ง timer เลย
+4. ฝั่งเจ้าหน้าที่คำนวณ indicator **Draft / Inactive** เองจาก `updatedAt` ของแต่ละ session — server ไม่ต้องตั้ง timer เลย
 
 Flow ละเอียดพร้อมแผนภาพและเหตุผลการออกแบบ: [`docs/realtime-flow.md`](docs/realtime-flow.md)
 
 ## ข้อจำกัดที่ตั้งใจ (by design)
 
 - Session อยู่ในหน่วยความจำของ server — restart/redeploy แล้วกระดานถูกล้าง (ไม่มีฐานข้อมูล ตามขอบเขตโจทย์)
+- ใบงานไม่มีการลบ — ทุกสถานะรวม Closed ค้างในหน่วยความจำจน restart คิวจึงยาวขึ้นเรื่อย ๆ ระหว่างวัน (pagination ช่วยฝั่งจอ) และปิดงานแล้วย้อนสถานะกลับไม่ได้

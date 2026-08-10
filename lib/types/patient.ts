@@ -1,19 +1,22 @@
+/** form ที่ server ถือ (payload shape: enum เป็นตัวเลข) */
+export type SessionForm = Partial<PatientForm> & { phoneCountry?: string };
+
+/** ใบหนึ่งใบใน Map ของ server — server, /patient และ /staff อ้างตัวเดียวกัน */
 export type PatientSession = {
   id: string;
-  form: Partial<PatientForm>;
+  form: SessionForm;
   status: PatientStatus;
   updatedAt: number;
 };
 
 export enum PatientStatus {
-  OPEN = 1, // เปิดใบงาน ยันกรอกเสร็จ
-  SUBMITTED = 2, // คนไข้กดส่ง รอ staff
+  DRAFT = 1, // คนไข้กำลังกรอก ยังไม่ส่ง
+  OPEN = 2, // คนไข้กดส่งแล้ว เปิดใบงานรอ staff
   IN_PROGRESS = 3, // staff รับเรื่อง กำลังตรวจ
   CLOSED = 4, // ปิดงาน
 }
 
 export type PatientForm = {
-  id: string;
   phone: string;
   email: string;
   firstName: string;
@@ -21,17 +24,40 @@ export type PatientForm = {
   lastName: string;
   dateOfBirth: string;
   gender: genderType;
-  address: string;
+  address: Address;
   preferredLanguage: preferredLanguageType;
   nationality: string;
   ethnicity: string;
   bloodGroup: bloodGroupType;
+
+  // สัญญาณชีพ — ส่วนสูง (ซม.) น้ำหนัก (กก.) ความดันบน/ล่าง (mmHg)
+  height?: number;
+  weight?: number;
+  systolic?: number;
+  diastolic?: number;
+
   emergencyContactName?: string | null;
-  emergencyContactRelation?: string | null;
+  emergencyContactRelation?: RelationType;
+  emergencyContactPhoneCountry?: string;
+  emergencyContactPhone?: string | null;
   religion?: religionType;
+  // ข้อมูลทางการแพทย์ — แพ้ยาเป็นข้อมูลความปลอดภัย staff ต้องเห็นก่อนสั่งการรักษา
   symptoms?: string | null;
-  createdAt: string;
-  updatedAt: string;
+  chronicConditions?: string | null;
+  drugAllergies?: string | null;
+};
+
+/**
+ * ที่อยู่แบบโครงสร้าง — กรอกรหัสไปรษณีย์แล้วระบบเติมตำบล/อำเภอ/จังหวัดให้ (lib/thai-address.ts)
+ * บน wire ส่งเป็นก้อนเต็มใน key `address` เสมอ — server ทับทั้งก้อน ไม่ต้อง merge ซ้อนชั้น
+ */
+export type Address = {
+  addressLine1: string; // บ้านเลขที่ หมู่ ถนน
+  addressLine2?: string | null; // อาคาร/สถานที่ใกล้เคียง (ถ้ามี)
+  subdistrict: string; // ตำบล/แขวง
+  district: string; // อำเภอ/เขต
+  province: string;
+  postalCode: string;
 };
 
 export enum genderType {
@@ -90,4 +116,17 @@ export const RELIGION_OPTIONS = [
   { value: religionType.MUSLIM, label: "Muslim" },
   { value: religionType.HINDU, label: "Hindu" },
   { value: religionType.OTHER, label: "Other" },
+];
+
+export enum RelationType {
+  FAMILY = 1,
+  FRIEND = 2,
+  WORK = 3,
+  OTHER = 4,
+}
+export const RELATION_OPTIONS = [
+  { value: RelationType.FAMILY, label: "Family" },
+  { value: RelationType.FRIEND, label: "Friend" },
+  { value: RelationType.WORK, label: "Work" },
+  { value: RelationType.OTHER, label: "Other" },
 ];
