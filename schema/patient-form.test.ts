@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { EMPTY_DRAFT, toPatientPayload } from "@/app/patient/service";
+import { EMPTY_DRAFT, toPatientPatch, toPatientPayload } from "@/app/patient/service";
 import { normalizeDialCode, normalizePhone, sanitizePhoneInput } from "@/lib/phone";
 import { patientSubmitSchema } from "./patient-form";
 
@@ -12,7 +12,11 @@ const validDraft = {
   dateOfBirth: "1990-05-02",
   gender: "1",
   email: "somchai@example.com",
-  address: "123 ถนนสุขุมวิท กรุงเทพฯ",
+  addressLine1: "99/1 หมู่ 2 ถนนสุขุมวิท",
+  subdistrict: "พระบรมมหาราชวัง",
+  district: "พระนคร",
+  province: "กรุงเทพมหานคร",
+  postalCode: "10200",
   preferredLanguage: "2",
   nationality: "ไทย",
   ethnicity: "ไทย",
@@ -153,4 +157,31 @@ test("emergency contact คุมชนิดข้อมูล — ชื่อ
   assert.equal(bad({ emergencyContactName: "สมหญิง123" }), false);
   assert.equal(bad({ emergencyContactRelation: "99" }), false); // นอกตัวเลือก RelationType
   assert.equal(bad({ emergencyContactPhone: "โทรหาแม่" }), false);
+});
+
+test("address: รหัสไปรษณีย์ต้องครบ 5 หลัก และต้องมีตำบลก่อนส่ง", () => {
+  const shortZip = patientSubmitSchema.safeParse(
+    toPatientPayload({ ...validDraft, postalCode: "1020" }),
+  );
+  assert.equal(shortZip.success, false);
+  const noSubdistrict = patientSubmitSchema.safeParse(
+    toPatientPayload({ ...validDraft, subdistrict: "" }),
+  );
+  assert.equal(noSubdistrict.success, false);
+});
+
+test("patch ช่องที่อยู่ถูกส่งเป็นก้อน address เต็มจาก draft ล่าสุด — ไม่ใช่เฉพาะช่องที่เปลี่ยน", () => {
+  const draft = { ...validDraft, addressLine2: "ตึก A" };
+  assert.deepEqual(toPatientPatch({ postalCode: "10200" }, draft), {
+    address: {
+      addressLine1: "99/1 หมู่ 2 ถนนสุขุมวิท",
+      addressLine2: "ตึก A",
+      subdistrict: "พระบรมมหาราชวัง",
+      district: "พระนคร",
+      province: "กรุงเทพมหานคร",
+      postalCode: "10200",
+    },
+  });
+  // field นอกหมวดที่อยู่ไม่พ่วงก้อน address มาด้วย
+  assert.deepEqual(toPatientPatch({ nationality: "ไทย" }, draft), { nationality: "ไทย" });
 });

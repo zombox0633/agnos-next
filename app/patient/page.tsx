@@ -34,6 +34,8 @@ export default function PatientPage() {
   const [formStatus, setFormStatus] = useState<PatientStatus>(PatientStatus.DRAFT);
   const [askSubmit, setAskSubmit] = useState(false);
   const [askNewForm, setAskNewForm] = useState(false);
+  // เปิดเมื่อกดส่งแล้วไม่ผ่าน — ช่องที่ยังไม่ถูกต้องขึ้นเส้นแดงผ่าน CSS :invalid (.show-errors)
+  const [showErrors, setShowErrors] = useState(false);
 
   const submitted = formStatus >= PatientStatus.OPEN;
   const nameValid = draft.firstName.trim() !== "" && draft.lastName.trim() !== "";
@@ -72,13 +74,25 @@ export default function PatientPage() {
     };
   }, []);
 
+  // draft ล่าสุดสำหรับตอน debounce ยิงจริง — address ต้องประกอบเป็นก้อนเต็มจากค่าปัจจุบัน ไม่ใช่ค่าค้างใน closure
+  const draftRef = useRef(draft);
+  useEffect(() => {
+    draftRef.current = draft;
+  });
+
   const emitPatch = (patch: Partial<Draft>) => {
     Object.assign(pendingPatch.current, patch);
     clearTimeout(debounceTimer.current);
     debounceTimer.current = setTimeout(() => {
-      getSocket().emit("patient:update", toPatientPatch(pendingPatch.current));
+      getSocket().emit("patient:update", toPatientPatch(pendingPatch.current, draftRef.current));
       pendingPatch.current = {};
     }, DEBOUNCE_MS);
+  };
+
+  // ให้ AddressFields เติมหลายช่องพร้อมกัน (ตำบล/อำเภอ/จังหวัดจากรหัสไปรษณีย์) ผ่านทางเดียวกับการพิมพ์
+  const applyPatch = (patch: Partial<Draft>) => {
+    setDraft((d) => ({ ...d, ...patch }));
+    emitPatch(patch);
   };
 
   const setGateField =
@@ -113,6 +127,8 @@ export default function PatientPage() {
             draft.emergencyContactPhoneCountry,
           ),
         };
+      } else if (name === "postalCode") {
+        patch = { postalCode: e.target.value.replace(/\D/g, "").slice(0, 5) };
       } else {
         patch = { [name]: e.target.value };
       }
@@ -125,11 +141,10 @@ export default function PatientPage() {
     setConfirmed(true);
     getSocket().emit(
       "patient:update",
-      toPatientPatch({
-        firstName: draft.firstName,
-        middleName: draft.middleName,
-        lastName: draft.lastName,
-      }),
+      toPatientPatch(
+        { firstName: draft.firstName, middleName: draft.middleName, lastName: draft.lastName },
+        draft,
+      ),
     );
   };
 
@@ -138,9 +153,13 @@ export default function PatientPage() {
     e.preventDefault();
     const parsed = patientSubmitSchema.safeParse(toPatientPayload(draft));
     if (!parsed.success) {
+      setShowErrors(true);
+      // พาไปช่องแรกที่ยังไม่ถูกต้อง — เส้นแดงบอกตำแหน่ง toast บอกเหตุผล
+      e.currentTarget.querySelector<HTMLElement>(":invalid")?.focus();
       toast.error(parsed.error.issues[0]?.message ?? "ข้อมูลไม่ถูกต้อง");
       return;
     }
+    setShowErrors(false);
     setAskSubmit(true);
   };
 
@@ -171,6 +190,7 @@ export default function PatientPage() {
     setDraft(EMPTY_DRAFT);
     setConfirmed(false);
     setFormStatus(PatientStatus.DRAFT);
+    setShowErrors(false);
     socket.emit("patient:join", {});
   };
 
@@ -180,7 +200,12 @@ export default function PatientPage() {
       tabIndex={-1}
       className="mx-auto w-full max-w-3xl px-4 py-10 outline-none sm:px-6 sm:py-14"
     >
-      <form onSubmit={onSubmit} className="relative border border-grid-line">
+      {/* noValidate = ปิด popup เตือนของเบราว์เซอร์ — Zod เป็นคนตัดสิน แล้วโชว์เส้นแดงผ่าน .show-errors แทน */}
+      <form
+        onSubmit={onSubmit}
+        noValidate
+        className={cn("relative border border-grid-line", showErrors && "show-errors")}
+      >
         <header className="flex flex-wrap justify-between gap-3 border-b border-grid-line p-5 sm:p-6">
           <div className="flex flex-col gap-2">
             <h1 className="text-2xl sm:text-3xl">ใบบันทึกข้อมูลผู้ป่วย</h1>
@@ -249,7 +274,7 @@ export default function PatientPage() {
             disabled={locked || submitted}
             className={cn("flex flex-col gap-10 transition-opacity", locked && "opacity-40")}
           >
-            <PatientFields value={draft} onField={setField} />
+            <PatientFields value={draft} onField={setField} onPatch={applyPatch} />
           </fieldset>
 
           <p className="text-xs text-muted-foreground">

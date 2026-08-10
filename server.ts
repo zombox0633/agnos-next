@@ -71,6 +71,10 @@ app.prepare().then(() => {
       const id = socket.data.sessionId as string | undefined;
       if (!id) return ack?.(false);
 
+      // ส่งได้เฉพาะใบที่ยังเป็น DRAFT — กัน client เถื่อนยิงซ้ำแล้วดึงใบที่ staff รับ/ปิดแล้วถอยกลับเป็น OPEN
+      const existing = patients.get(id);
+      if (existing && existing.status !== PatientStatus.DRAFT) return ack?.(false);
+
       const parsed = patientSubmitSchema.safeParse(raw);
       if (!parsed.success) return ack?.(false);
       const session: PatientSession = {
@@ -112,6 +116,21 @@ app.prepare().then(() => {
       broadcastQueue();
     });
   });
+
+  // ปิดให้เรียบร้อยเมื่อถูกสั่งหยุด (tsx watch ตอน restart, Render ตอน redeploy)
+  // ต้องปิด io ก่อน — WebSocket เปิดค้างตลอดเวลา ถ้าเรียกแค่ server.close() มันจะรอ connection
+  // ที่ไม่มีวันปิดเอง → process ไม่ตาย → โดน force kill แล้วเหลือ orphan คาพอร์ต 3000
+  let closing = false;
+  const shutdown = () => {
+    if (closing) return; // กดซ้ำ/สัญญาณซ้ำไม่ต้องทำใหม่
+    closing = true;
+    io.close(() => app.close().then(() => process.exit(0)));
+    server.closeAllConnections(); // ตัด keep-alive/HMR ที่ยังค้าง
+    // ponytail: กันค้าง — ยอมตายใน 3 วิเสมอ ไม่ต้องรอ callback ที่อาจไม่มา
+    setTimeout(() => process.exit(0), 3000).unref();
+  };
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
 
   server.listen(port, () => {
     console.log(`> ready on http://localhost:${port}`);

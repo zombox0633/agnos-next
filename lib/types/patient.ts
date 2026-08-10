@@ -24,7 +24,7 @@ export type PatientForm = {
   lastName: string;
   dateOfBirth: string;
   gender: genderType;
-  address: string;
+  address: Address;
   preferredLanguage: preferredLanguageType;
   nationality: string;
   ethnicity: string;
@@ -35,6 +35,19 @@ export type PatientForm = {
   emergencyContactPhone?: string | null;
   religion?: religionType;
   symptoms?: string | null;
+};
+
+/**
+ * ที่อยู่แบบโครงสร้าง — กรอกรหัสไปรษณีย์แล้วระบบเติมตำบล/อำเภอ/จังหวัดให้ (lib/thai-address.ts)
+ * บน wire ส่งเป็นก้อนเต็มใน key `address` เสมอ — server ทับทั้งก้อน ไม่ต้อง merge ซ้อนชั้น
+ */
+export type Address = {
+  addressLine1: string; // บ้านเลขที่ หมู่ ถนน
+  addressLine2?: string | null; // อาคาร/สถานที่ใกล้เคียง (ถ้ามี)
+  subdistrict: string; // ตำบล/แขวง
+  district: string; // อำเภอ/เขต
+  province: string;
+  postalCode: string;
 };
 
 export enum genderType {

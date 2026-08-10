@@ -1,1 +1,4 @@
 package-lock.json
+
+# ชุดข้อมูลที่อยู่ไทย (generate จาก thailand-geography-json) — ไฟล์ใหญ่ ไม่ต้อง format
+lib/data/

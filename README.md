@@ -7,6 +7,7 @@
 ## ฟีเจอร์
 
 - **ฟอร์มผู้ป่วย (`/patient`)** — เริ่มจากกรอกและยืนยันชื่อ-นามสกุลก่อน จึงจะปลดล็อกส่วนที่เหลือของฟอร์ม ส่วนเบอร์โทรอยู่ในหมวดการติดต่อ (รองรับรหัสประเทศตามมาตรฐาน E.164, เบอร์ไทยใส่ 0 นำหน้าได้ ระบบตัดให้ตอนส่งฟอร์ม) มี validation ฝั่ง client ด้วย Zod, toast แจ้งผล, สถานะใบที่ header และ UI สไตล์ใบเวชระเบียน
+- **ที่อยู่แบบเติมอัตโนมัติ** — กรอกบ้านเลขที่ + รหัสไปรษณีย์ครบ 5 หลัก ระบบเติมจังหวัด/อำเภอและตัวเลือกตำบลให้เอง (แนวเดียวกับ jquery.Thailand.js — ใช้ข้อมูลจาก [thailand-geography-json](https://github.com/thailand-geography-data/thailand-geography-json) (MIT) เก็บแบบ compact ~315KB โหลด lazy เฉพาะหน้ากรอก)
 - **กระดานเจ้าหน้าที่ (`/staff`)** — คิวรวมแบ่งหน้า (10 ใบ/หน้า) แต่ละแถวแสดงชื่อ เบอร์โทร และ indicator แบบ real-time: **Draft** (กำลังกรอก) / **Inactive** (หยุดพิมพ์) / **Submitted** (ส่งแล้ว) / **In progress** (รับเรื่องแล้ว) / **Closed** (ปิดงาน) คลิกแถวเพื่อดูฟอร์มเต็มแบบอ่านอย่างเดียว ใบที่ส่งแล้วกด **In progress** เพื่อรับเรื่อง และเมื่อตรวจแล้วจึงกด **Close** ได้ — สถานะขยับไปโชว์บนหน้าฟอร์มของคนไข้ทันที
 - **Real-time sync** — การพิมพ์ถูก debounce (300ms) แล้วส่งเป็น patch เฉพาะช่องที่เปลี่ยน server ตรวจด้วย Zod ก่อน merge ลง session ในหน่วยความจำ แล้ว broadcast ให้เจ้าหน้าที่ทุกคนทันทีผ่าน Socket.IO
 - **Resume session** — `sessionId` ที่ server ออกให้ถูกเก็บใน `localStorage` รีเฟรชหรือปิดเปิดใหม่ ข้อมูลที่กรอกค้างไว้กลับมาครบ และหลังส่งแล้วกด **New form** เพื่อเริ่มใบใหม่ได้ โดยใบเดิมยังคงอยู่บนกระดานเจ้าหน้าที่
@@ -89,6 +90,8 @@ components/
   navbar.tsx, toast.tsx   ส่วนประกอบของแอป
 lib/
   phone.ts                กฎรหัสประเทศ E.164 + normalize เบอร์โทร
+  thai-address.ts         ค้นตำบล/อำเภอ/จังหวัดจากรหัสไปรษณีย์ (โหลดข้อมูล lazy)
+  data/thai-address.json  ชุดข้อมูลที่อยู่ไทยแบบ compact — refresh ด้วย node scripts/build-thai-address.mjs
   socket.ts               Socket.IO client (singleton)
   types/patient.ts        Type และ enum ของโดเมน
 docs/realtime-flow.md     Event contract, flow ละเอียด และเหตุผลการออกแบบ

@@ -11,7 +11,12 @@ export const EMPTY_DRAFT = {
   dateOfBirth: "",
   gender: "",
   email: "",
-  address: "",
+  addressLine1: "",
+  addressLine2: "",
+  subdistrict: "",
+  district: "",
+  province: "",
+  postalCode: "",
   preferredLanguage: "",
   nationality: "",
   ethnicity: "",
@@ -26,10 +31,36 @@ export const EMPTY_DRAFT = {
 
 export type Draft = typeof EMPTY_DRAFT;
 
-/** แปลง draft ทั้งก้อนเป็น payload: enum เป็นตัวเลข, optional ที่ว่างเป็น undefined */
+/** field ย่อยของที่อยู่ใน draft — บน wire ถูกประกอบใน key `address` */
+export const ADDRESS_FIELDS = [
+  "addressLine1",
+  "addressLine2",
+  "subdistrict",
+  "district",
+  "province",
+  "postalCode",
+] as const;
+
+/** address จาก draft — เอาเฉพาะช่องที่มีค่า (ช่องว่างไม่ส่ง เหมือน field อื่น) */
+function buildAddress(d: Draft) {
+  const address: Record<string, string> = {};
+  for (const key of ADDRESS_FIELDS) if (d[key]) address[key] = d[key];
+  return address;
+}
+
+/** แปลง draft เป็น payload: enum เป็นตัวเลข, optional ที่ว่างเป็น undefined */
 export function toPatientPayload(d: Draft) {
+  const { addressLine1, addressLine2, subdistrict, district, province, postalCode, ...rest } = d;
   return {
-    ...d,
+    ...rest,
+    address: {
+      addressLine1,
+      addressLine2: addressLine2.trim() || undefined,
+      subdistrict,
+      district,
+      province,
+      postalCode,
+    },
     // ไม่มี step ยืนยันเบอร์แล้ว — ตัด 0 นำหน้า (+66) ตรงนี้ก่อนเข้า schema
     phone: normalizePhone(d.phone, d.phoneCountry),
     gender: d.gender ? Number(d.gender) : undefined,
@@ -60,12 +91,25 @@ const ENUM_FIELDS = [
   "emergencyContactRelation",
 ];
 
-/** แปลง patch ระหว่างพิมพ์ — ponytail: ค่าว่างไม่ส่ง (schema ไม่รับ "") staff จะเห็นค่าล่าสุดที่ valid */
-export function toPatientPatch(patch: Partial<Draft>) {
+/**
+ * แปลง patch ระหว่างพิมพ์ — ponytail: ค่าว่างไม่ส่ง (schema ไม่รับ "") staff จะเห็นค่าล่าสุดที่ valid
+ * field ที่อยู่ถูกยกออกจาก patch แล้วส่งเป็นก้อน `address` เต็มจาก draft ล่าสุดแทน —
+ * server ทับทั้งก้อน จึงต้องส่งครบทุกช่องที่มีค่า ไม่ใช่เฉพาะช่องที่เพิ่งเปลี่ยน
+ */
+export function toPatientPatch(patch: Partial<Draft>, draft: Draft) {
   const out: Record<string, unknown> = {};
+  let addressTouched = false;
   for (const [key, value] of Object.entries(patch)) {
+    if ((ADDRESS_FIELDS as readonly string[]).includes(key)) {
+      addressTouched = true;
+      continue;
+    }
     if (value === "") continue;
     out[key] = ENUM_FIELDS.includes(key) ? Number(value) : value;
+  }
+  if (addressTouched) {
+    const address = buildAddress(draft);
+    if (Object.keys(address).length > 0) out.address = address;
   }
   return out;
 }
@@ -82,7 +126,12 @@ export function payloadToDraft(form: SessionForm): Draft {
     dateOfBirth: form.dateOfBirth ?? "",
     gender: form.gender ? String(form.gender) : "",
     email: form.email ?? "",
-    address: form.address ?? "",
+    addressLine1: form.address?.addressLine1 ?? "",
+    addressLine2: form.address?.addressLine2 ?? "",
+    subdistrict: form.address?.subdistrict ?? "",
+    district: form.address?.district ?? "",
+    province: form.address?.province ?? "",
+    postalCode: form.address?.postalCode ?? "",
     preferredLanguage: form.preferredLanguage ? String(form.preferredLanguage) : "",
     nationality: form.nationality ?? "",
     ethnicity: form.ethnicity ?? "",

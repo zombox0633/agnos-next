@@ -108,6 +108,7 @@ type PatientSession = {
 
 ### 7) เหตุการณ์ขอบที่ระบบรองรับ
 
+- **server ถูกสั่งหยุด (restart ตอน dev / redeploy)** — `SIGTERM`/`SIGINT` ปิด Socket.IO ก่อนเสมอ เพราะ WebSocket เปิดค้างตลอด ถ้าเรียกแค่ `server.close()` มันจะรอ connection ที่ไม่มีวันปิดเอง process เลยไม่ตายแล้วโดน force kill ทิ้ง orphan คาพอร์ต
 - **รีเฟรช/ปิดเปิดเบราว์เซอร์** — กู้คืนได้เสมอ (ขั้นตอนที่ 1) ตราบใดที่ server ยังรันอยู่
 - **เน็ตหลุด/reconnect** — Socket.IO ต่อใหม่ให้อัตโนมัติ และทั้งสองหน้า emit join ซ้ำทุกครั้งที่ `connect` (server จำ socket เดิมไม่ได้หลังหลุด)
 - **server restart** — `Map` ถูกล้างทั้งหมด: กระดานเจ้าหน้าที่ว่าง ส่วนคนไข้ join ด้วยกุญแจเก่าไม่เจอใบ → ได้ใบใหม่อัตโนมัติ ไม่มี error

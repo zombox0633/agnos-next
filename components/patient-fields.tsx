@@ -1,6 +1,7 @@
-import type { ChangeEventHandler } from "react";
 import dayjs from "dayjs";
+import { AddressFields } from "@/components/address-fields";
 import { Cell, CellGrid, SectionRule } from "@/components/chart";
+import { inputCls, Req, type FieldsProps } from "@/components/form-ui";
 import {
   BLOOD_GROUP_OPTIONS,
   GENDER_OPTIONS,
@@ -9,29 +10,6 @@ import {
   RELIGION_OPTIONS,
 } from "@/lib/types/patient";
 import { cn } from "@/lib/utils";
-import type { Draft } from "@/app/patient/service";
-
-export const inputCls =
-  "w-full border-b border-border bg-transparent pb-1.5 transition-colors placeholder:text-muted-foreground/50 focus:border-foreground focus:outline-none";
-
-export function Req() {
-  return (
-    <span aria-hidden className="text-destructive">
-      {" "}
-      *
-    </span>
-  );
-}
-
-type FieldHandler = (
-  name: keyof Draft,
-) => ChangeEventHandler<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>;
-
-type FieldsProps = {
-  value: Draft;
-  onField?: FieldHandler;
-  readOnly?: boolean;
-};
 
 /**
  * ส่วนชื่อ — gate ของฟอร์ม: /patient ให้กรอกและยืนยันก่อนจึงปลดล็อกส่วนอื่น,
@@ -105,7 +83,7 @@ export function NameFields({ value, onField, readOnly = false }: FieldsProps) {
  * /staff ไม่ส่ง onField + readOnly เพื่อโชว์ฟอร์มหน้าตาเดียวกันแบบแก้ไม่ได้
  * ทุกช่องผูก label ↔ input ด้วย htmlFor/id (a11y)
  */
-export function PatientFields({ value, onField, readOnly = false }: FieldsProps) {
+export function PatientFields({ value, onField, onPatch, readOnly = false }: FieldsProps) {
   // read-only ไม่ต้องมี placeholder ชวนกรอก — ช่องว่างคือว่างจริง
   const ph = (text: string) => (readOnly ? "" : text);
 
@@ -341,33 +319,11 @@ export function PatientFields({ value, onField, readOnly = false }: FieldsProps)
               ))}
             </select>
           </Cell>
-          <Cell
-            className="sm:col-span-2"
-            htmlFor="address"
-            label={
-              <>
-                ที่อยู่ / Address
-                <Req />
-              </>
-            }
-          >
-            <textarea
-              id="address"
-              rows={1}
-              value={value.address}
-              onChange={onField?.("address")}
-              required={!readOnly}
-              readOnly={readOnly}
-              autoComplete="street-address"
-              placeholder={ph("กรอกที่อยู่ที่สามารถติดต่อได้")}
-              className={cn(inputCls, "resize-none")}
-            />
-          </Cell>
         </CellGrid>
       </section>
 
-      {/* ผู้ติดต่อฉุกเฉิน — โครงเดียวกับหมวดการติดต่อ: เบอร์เต็มแถวก่อน แล้วค่อยช่องอื่น
-          ไม่บังคับ แต่ถ้ากรอกต้องครบทั้งชื่อ ความสัมพันธ์ เบอร์ (schema เป็นคนคุม) */}
+      <AddressFields value={value} onField={onField} onPatch={onPatch} readOnly={readOnly} />
+
       <section className="flex flex-col gap-4">
         <SectionRule title="ผู้ติดต่อฉุกเฉิน / Emergency contact" />
         <CellGrid className="sm:grid-cols-2">
