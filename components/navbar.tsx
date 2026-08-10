@@ -17,7 +17,7 @@ export function Navbar() {
     <header className="sticky top-0 z-40 border-b border-grid-line bg-background">
       <nav className="mx-auto flex h-12 w-full items-center justify-between px-4 sm:px-6">
         <Link href="/" className="text-sm font-bold tracking-[0.3em] uppercase">
-          agnos<span className="text-xl text-lime-500">.</span>
+          agnos<span className="text-xl text-teal-500">.</span>
         </Link>
         <div className="flex items-center gap-1 sm:gap-2">
           {LINKS.map((link) => (

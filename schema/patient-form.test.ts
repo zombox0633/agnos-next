@@ -21,6 +21,10 @@ const validDraft = {
   nationality: "ไทย",
   ethnicity: "ไทย",
   bloodGroup: "4",
+  height: "170",
+  weight: "62.5",
+  systolic: "120",
+  diastolic: "80",
 };
 
 test("+66 ตัด 0 นำหน้าและจำกัด 9 หลัก", () => {
@@ -184,4 +188,40 @@ test("patch ช่องที่อยู่ถูกส่งเป็นก�
   });
   // field นอกหมวดที่อยู่ไม่พ่วงก้อน address มาด้วย
   assert.deepEqual(toPatientPatch({ nationality: "ไทย" }, draft), { nationality: "ไทย" });
+});
+
+test("สัญญาณชีพเป็นช่องบังคับทั้งสี่ค่า — ขาดค่าใดค่าหนึ่งส่งไม่ได้", () => {
+  const ok = patientSubmitSchema.safeParse(toPatientPayload(validDraft));
+  assert.equal(ok.success, true);
+  assert.equal(ok.data?.height, 170);
+  assert.equal(ok.data?.weight, 62.5);
+
+  for (const field of ["height", "weight", "systolic", "diastolic"] as const) {
+    const r = patientSubmitSchema.safeParse(toPatientPayload({ ...validDraft, [field]: "" }));
+    assert.equal(r.success, false, `เว้น ${field} ต้องส่งไม่ได้`);
+  }
+});
+
+test("ส่วนสูง/น้ำหนักกันเฉพาะค่าที่เป็นไปไม่ได้ — น้ำหนักทศนิยมผ่านได้", () => {
+  const ok = (patch: Record<string, string>) =>
+    patientSubmitSchema.safeParse(toPatientPayload({ ...validDraft, ...patch })).success;
+
+  assert.equal(ok({ height: "170", weight: "62.5" }), true);
+  assert.equal(ok({ height: "10" }), false); // เป็นไปไม่ได้
+  assert.equal(ok({ height: "300" }), false);
+  assert.equal(ok({ weight: "0" }), false);
+  assert.equal(ok({ weight: "500" }), false);
+});
+
+test("ความดันต้องครบคู่ และตัวบนต้องมากกว่าตัวล่าง", () => {
+  const parse = (patch: Record<string, string>) =>
+    patientSubmitSchema.safeParse(toPatientPayload({ ...validDraft, ...patch }));
+
+  assert.equal(parse({ systolic: "120", diastolic: "80" }).success, true);
+  assert.equal(parse({ systolic: "120", diastolic: "" }).success, false); // ขาดตัวล่าง
+  assert.equal(parse({ systolic: "", diastolic: "80" }).success, false); // ขาดตัวบน
+  assert.equal(parse({ systolic: "80", diastolic: "120" }).success, false); // สลับกัน
+  assert.equal(parse({ systolic: "90", diastolic: "90" }).success, false); // เท่ากันก็ไม่ได้
+  // ความดันสูงผิดปกติต้องผ่าน — schema กันค่าที่เป็นไปไม่ได้ ไม่ใช่กันคนไข้ที่ป่วยจริง
+  assert.equal(parse({ systolic: "210", diastolic: "130" }).success, true);
 });

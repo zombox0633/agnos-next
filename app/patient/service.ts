@@ -21,12 +21,18 @@ export const EMPTY_DRAFT = {
   nationality: "",
   ethnicity: "",
   bloodGroup: "",
+  height: "",
+  weight: "",
+  systolic: "",
+  diastolic: "",
   emergencyContactName: "",
   emergencyContactRelation: "",
   emergencyContactPhoneCountry: "+66",
   emergencyContactPhone: "",
   religion: "",
   symptoms: "",
+  chronicConditions: "",
+  drugAllergies: "",
 };
 
 export type Draft = typeof EMPTY_DRAFT;
@@ -67,6 +73,10 @@ export function toPatientPayload(d: Draft) {
     preferredLanguage: d.preferredLanguage ? Number(d.preferredLanguage) : undefined,
     religion: d.religion ? Number(d.religion) : undefined,
     bloodGroup: d.bloodGroup ? Number(d.bloodGroup) : undefined,
+    height: d.height ? Number(d.height) : undefined,
+    weight: d.weight ? Number(d.weight) : undefined,
+    systolic: d.systolic ? Number(d.systolic) : undefined,
+    diastolic: d.diastolic ? Number(d.diastolic) : undefined,
     middleName: d.middleName.trim() || undefined,
     emergencyContactName: d.emergencyContactName.trim() || undefined,
     emergencyContactRelation: d.emergencyContactRelation
@@ -80,15 +90,22 @@ export function toPatientPayload(d: Draft) {
       ? normalizePhone(d.emergencyContactPhone, d.emergencyContactPhoneCountry)
       : undefined,
     symptoms: d.symptoms.trim() || undefined,
+    chronicConditions: d.chronicConditions.trim() || undefined,
+    drugAllergies: d.drugAllergies.trim() || undefined,
   };
 }
 
-const ENUM_FIELDS = [
+/** ช่องที่ draft เก็บเป็น string แต่ payload ต้องเป็นตัวเลข (enum + สัญญาณชีพ) */
+const NUMBER_FIELDS = [
   "gender",
   "preferredLanguage",
   "religion",
   "bloodGroup",
   "emergencyContactRelation",
+  "height",
+  "weight",
+  "systolic",
+  "diastolic",
 ];
 
 /**
@@ -105,7 +122,7 @@ export function toPatientPatch(patch: Partial<Draft>, draft: Draft) {
       continue;
     }
     if (value === "") continue;
-    out[key] = ENUM_FIELDS.includes(key) ? Number(value) : value;
+    out[key] = NUMBER_FIELDS.includes(key) ? Number(value) : value;
   }
   if (addressTouched) {
     const address = buildAddress(draft);
@@ -136,6 +153,10 @@ export function payloadToDraft(form: SessionForm): Draft {
     nationality: form.nationality ?? "",
     ethnicity: form.ethnicity ?? "",
     bloodGroup: form.bloodGroup ? String(form.bloodGroup) : "",
+    height: form.height ? String(form.height) : "",
+    weight: form.weight ? String(form.weight) : "",
+    systolic: form.systolic ? String(form.systolic) : "",
+    diastolic: form.diastolic ? String(form.diastolic) : "",
     emergencyContactName: form.emergencyContactName ?? "",
     emergencyContactRelation: form.emergencyContactRelation
       ? String(form.emergencyContactRelation)
@@ -144,5 +165,7 @@ export function payloadToDraft(form: SessionForm): Draft {
     emergencyContactPhone: form.emergencyContactPhone ?? "",
     religion: form.religion ? String(form.religion) : "",
     symptoms: form.symptoms ?? "",
+    chronicConditions: form.chronicConditions ?? "",
+    drugAllergies: form.drugAllergies ?? "",
   };
 }

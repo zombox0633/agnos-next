@@ -38,6 +38,19 @@ const patientFieldsSchema = z.object({
     .refine((v) => !dayjs(v).isAfter(dayjs(), "day"), "วันเกิดต้องไม่เป็นวันในอนาคต"),
   gender: z.enum(genderType, "กรุณาเลือกเพศ"),
   bloodGroup: z.enum(bloodGroupType, "กรุณาเลือกกรุ๊ปเลือด"),
+  // สัญญาณชีพ — ช่วงกว้างแค่กันค่าที่เป็นไปไม่ได้ ไม่ใช่กันค่าผิดปกติ (คนไข้ผิดปกติจริงก็มี)
+  height: z.number("กรุณากรอกส่วนสูง").min(30, "ส่วนสูงไม่ถูกต้อง").max(250, "ส่วนสูงไม่ถูกต้อง"),
+  weight: z.number("กรุณากรอกน้ำหนัก").min(1, "น้ำหนักไม่ถูกต้อง").max(400, "น้ำหนักไม่ถูกต้อง"),
+  systolic: z
+    .number("กรุณากรอกความดันตัวบน")
+    .int()
+    .min(50, "ความดันบนไม่ถูกต้อง")
+    .max(300, "ความดันบนไม่ถูกต้อง"),
+  diastolic: z
+    .number("กรุณากรอกความดันตัวล่าง")
+    .int()
+    .min(30, "ความดันล่างไม่ถูกต้อง")
+    .max(200, "ความดันล่างไม่ถูกต้อง"),
   nationality: required("กรุณากรอกสัญชาติ"),
   ethnicity: required("กรุณากรอกเชื้อชาติ"),
 
@@ -59,6 +72,8 @@ const patientFieldsSchema = z.object({
     .optional(),
   religion: z.enum(religionType).optional(),
   symptoms: z.string().trim().max(500).optional(),
+  chronicConditions: z.string().trim().max(500).optional(),
+  drugAllergies: z.string().trim().max(500).optional(),
 });
 
 const stripThaiLeadingZero = (raw: unknown) => {
@@ -83,6 +98,11 @@ const submitRules = patientFieldsSchema
       error: "เบอร์รวมรหัสประเทศต้องไม่ถูกต้อง",
     },
   )
+  // ทั้งคู่เป็นช่องบังคับแล้ว จึงไม่ต้องเช็ค "ครบคู่" ซ้ำ เหลือแค่ลำดับค่าที่ต้องสมเหตุสมผล
+  .refine((d) => d.systolic > d.diastolic, {
+    path: ["systolic"],
+    error: "ความดันบนต้องมากกว่าความดันล่าง",
+  })
   .refine(
     // ชุดผู้ติดต่อฉุกเฉิน: กรอกต้องครบทั้งชื่อ ความสัมพันธ์ เบอร์ — หรือเว้นว่างทั้งหมด
     (d) => {

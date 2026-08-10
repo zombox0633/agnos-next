@@ -29,12 +29,22 @@ export type PatientForm = {
   nationality: string;
   ethnicity: string;
   bloodGroup: bloodGroupType;
+
+  // สัญญาณชีพ — ส่วนสูง (ซม.) น้ำหนัก (กก.) ความดันบน/ล่าง (mmHg)
+  height?: number;
+  weight?: number;
+  systolic?: number;
+  diastolic?: number;
+
   emergencyContactName?: string | null;
   emergencyContactRelation?: RelationType;
   emergencyContactPhoneCountry?: string;
   emergencyContactPhone?: string | null;
   religion?: religionType;
+  // ข้อมูลทางการแพทย์ — แพ้ยาเป็นข้อมูลความปลอดภัย staff ต้องเห็นก่อนสั่งการรักษา
   symptoms?: string | null;
+  chronicConditions?: string | null;
+  drugAllergies?: string | null;
 };
 
 /**

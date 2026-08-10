@@ -2,6 +2,7 @@ import dayjs from "dayjs";
 import { AddressFields } from "@/components/address-fields";
 import { Cell, CellGrid, SectionRule } from "@/components/chart";
 import { inputCls, Req, type FieldsProps } from "@/components/form-ui";
+import { calcBmi } from "@/lib/vitals";
 import {
   BLOOD_GROUP_OPTIONS,
   GENDER_OPTIONS,
@@ -86,9 +87,51 @@ export function NameFields({ value, onField, readOnly = false }: FieldsProps) {
 export function PatientFields({ value, onField, onPatch, readOnly = false }: FieldsProps) {
   // read-only ไม่ต้องมี placeholder ชวนกรอก — ช่องว่างคือว่างจริง
   const ph = (text: string) => (readOnly ? "" : text);
+  const bmi = calcBmi(value.height, value.weight);
 
   return (
     <>
+      {/* ข้อมูลทางการแพทย์มาก่อนข้อมูลทั่วไป — ประวัติแพ้ยาเป็นข้อมูลความปลอดภัย
+          staff ต้องเห็นทันทีที่เปิดใบ ไม่ใช่ต้องเลื่อนลงไปหาท้ายฟอร์ม */}
+      <section className="flex flex-col gap-4">
+        <SectionRule title="ข้อมูลทางการแพทย์ / Medical" />
+        <CellGrid>
+          <Cell htmlFor="symptoms" label="อาการที่มาพบแพทย์ / Chief complaint">
+            <textarea
+              id="symptoms"
+              rows={1}
+              value={value.symptoms}
+              onChange={onField?.("symptoms")}
+              readOnly={readOnly}
+              placeholder={ph("อธิบายอาการเบื้องต้น")}
+              className={cn(inputCls, "resize-none")}
+            />
+          </Cell>
+          <Cell htmlFor="drugAllergies" label="ประวัติแพ้ยา / Drug allergies">
+            <textarea
+              id="drugAllergies"
+              rows={1}
+              value={value.drugAllergies}
+              onChange={onField?.("drugAllergies")}
+              readOnly={readOnly}
+              placeholder={ph("เช่น เพนิซิลลิน ซัลฟา — ถ้าไม่มีให้ระบุว่า ไม่มี")}
+              className={cn(inputCls, "resize-none")}
+            />
+          </Cell>
+          <Cell htmlFor="chronicConditions" label="โรคประจำตัว / Chronic conditions">
+            <textarea
+              id="chronicConditions"
+              rows={1}
+              value={value.chronicConditions}
+              onChange={onField?.("chronicConditions")}
+              readOnly={readOnly}
+              placeholder={ph("เช่น เบาหวาน ความดันโลหิตสูง — ถ้าไม่มีให้ระบุว่า ไม่มี")}
+              className={cn(inputCls, "resize-none")}
+            />
+          </Cell>
+        </CellGrid>
+      </section>
+
       {/* ข้อมูลผู้ป่วย */}
       <section className="flex flex-col gap-4">
         <SectionRule title="ข้อมูลผู้ป่วย / Patient" />
@@ -164,6 +207,120 @@ export function PatientFields({ value, onField, onPatch, readOnly = false }: Fie
               ))}
             </select>
           </Cell>
+          {/* แถวสัญญาณชีพ — หน่วยวัดอยู่ใน placeholder เพราะ label ยาวเกินความกว้าง Cell */}
+          <Cell
+            htmlFor="height"
+            label={
+              <>
+                ส่วนสูง / Height
+                <Req />
+              </>
+            }
+          >
+            <input
+              id="height"
+              type="number"
+              inputMode="numeric"
+              min={30}
+              max={250}
+              value={value.height}
+              onChange={onField?.("height")}
+              required={!readOnly}
+              readOnly={readOnly}
+              placeholder={ph("ซม. / cm")}
+              className={cn(inputCls, "tabular-nums")}
+            />
+          </Cell>
+          <Cell
+            htmlFor="weight"
+            label={
+              <>
+                น้ำหนัก / Weight
+                <Req />
+              </>
+            }
+          >
+            <input
+              id="weight"
+              type="number"
+              inputMode="decimal"
+              step="0.1"
+              min={1}
+              max={400}
+              value={value.weight}
+              onChange={onField?.("weight")}
+              required={!readOnly}
+              readOnly={readOnly}
+              placeholder={ph("กก. / kg")}
+              className={cn(inputCls, "tabular-nums")}
+            />
+          </Cell>
+          {/* BMI ไม่ใช่ช่องกรอก — คำนวณจากส่วนสูง/น้ำหนักที่กรอกไปแล้ว (เหตุผลเดียวกับอายุ) */}
+          <Cell htmlFor="bmi" label="ดัชนีมวลกาย / BMI">
+            <input
+              id="bmi"
+              readOnly
+              value={bmi === null ? "" : String(bmi)}
+              placeholder={ph("คำนวณให้อัตโนมัติ")}
+              className={cn(inputCls, "tabular-nums")}
+            />
+          </Cell>
+          {/* ความดันกินแถวเต็ม — สองช่องคู่กันเบียดเกินไปถ้าอยู่ในคอลัมน์เดียว */}
+          <Cell
+            className="sm:col-span-3"
+            htmlFor="systolic"
+            label={
+              <>
+                ความดัน / Blood pressure
+                <Req />
+              </>
+            }
+          >
+            <div className="flex items-baseline gap-3">
+              <input
+                id="systolic"
+                type="number"
+                inputMode="numeric"
+                min={50}
+                max={300}
+                value={value.systolic}
+                onChange={onField?.("systolic")}
+                required={!readOnly}
+                readOnly={readOnly}
+                aria-label="ความดันตัวบน (systolic) หน่วย mmHg"
+                placeholder={ph("บน 120")}
+                className={cn(inputCls, "max-w-28 tabular-nums")}
+              />
+              <span aria-hidden className="text-muted-foreground">
+                /
+              </span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={30}
+                max={200}
+                value={value.diastolic}
+                onChange={onField?.("diastolic")}
+                required={!readOnly}
+                readOnly={readOnly}
+                aria-label="ความดันตัวล่าง (diastolic) หน่วย mmHg"
+                placeholder={ph("ล่าง 80")}
+                className={cn(inputCls, "max-w-28 tabular-nums")}
+              />
+              {/* หน่วยเป็น suffix นอกช่อง — ยังเห็นอยู่หลังกรอกแล้ว ต่างจาก placeholder ที่หายไป */}
+              <span aria-hidden className="shrink-0 text-xs text-muted-foreground">
+                mmHg
+              </span>
+            </div>
+          </Cell>
+        </CellGrid>
+      </section>
+
+      {/* ข้อมูลประชากร — แยกจากข้อมูลผู้ป่วยเพราะเป็นภูมิหลัง ไม่ใช่สภาพร่างกาย
+          วางก่อน Contact เพื่อไม่ให้ไปคั่นบล็อก "ช่องทางติดต่อ" (Contact → Address → Emergency) */}
+      <section className="flex flex-col gap-4">
+        <SectionRule title="ข้อมูลประชากร / Demographics" />
+        <CellGrid className="sm:grid-cols-3">
           <Cell
             htmlFor="nationality"
             label={
@@ -382,24 +539,6 @@ export function PatientFields({ value, onField, onPatch, readOnly = false }: Fie
                 </option>
               ))}
             </select>
-          </Cell>
-        </CellGrid>
-      </section>
-
-      {/* อาการเบื้องต้น — ข้อมูลคลินิก แยกจากข้อมูลติดต่อ */}
-      <section className="flex flex-col gap-4">
-        <SectionRule title="อาการเบื้องต้น / Symptoms" />
-        <CellGrid>
-          <Cell htmlFor="symptoms" label="อาการที่มาพบแพทย์ / Chief complaint">
-            <textarea
-              id="symptoms"
-              rows={1}
-              value={value.symptoms}
-              onChange={onField?.("symptoms")}
-              readOnly={readOnly}
-              placeholder={ph("อธิบายอาการเบื้องต้น")}
-              className={cn(inputCls, "resize-none")}
-            />
           </Cell>
         </CellGrid>
       </section>

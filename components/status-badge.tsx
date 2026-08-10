@@ -2,15 +2,13 @@ import { PatientStatus, type PatientSession } from "@/lib/types/patient";
 
 /**
  * badge สถานะใบงาน — ขนาดเท่ากันทุกสถานะ ตัวอักษรตามธีม (text-foreground)
- * สีพื้นทึบสื่อความหมาย อ่านได้ทั้งธีมมืดและสว่าง:
- * เทา = ร่าง, เหลือง = ค้างไม่ขยับ, ฟ้า = ส่งแล้วรอรับ, ม่วง = กำลังตรวจ, เขียว = ปิดงานเรียบร้อย
  */
 export const STATUS_OPTIONS = {
   draft: { label: "Draft", chip: "bg-zinc-600" },
   inactive: { label: "Inactive", chip: "bg-orange-500" },
   submitted: { label: "Submitted", chip: "bg-blue-600" },
-  inProgress: { label: "In progress", chip: "bg-violet-500" },
-  closed: { label: "Closed", chip: "bg-emerald-500" },
+  inProgress: { label: "In progress", chip: "bg-yellow-500" },
+  closed: { label: "Closed", chip: "bg-teal-500" },
 } as const;
 
 export type StatusKey = keyof typeof STATUS_OPTIONS;

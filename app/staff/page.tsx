@@ -6,8 +6,18 @@ import { Cell, CellGrid, SectionRule } from "@/components/chart";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Pagination, usePagination } from "@/components/pagination";
 import { NameFields, PatientFields } from "@/components/patient-fields";
+import { QueueFilterBar } from "@/components/queue-filter-bar";
 import { StatusBadge, staffStatusKey } from "@/components/status-badge";
 import { payloadToDraft } from "@/app/patient/service";
+import {
+  EMPTY_FILTER,
+  filterFromQuery,
+  filterQueue,
+  filterToQuery,
+  hasActiveFilter,
+  patientAge,
+  type QueueFilter,
+} from "@/lib/queue-filter";
 import { getSocket } from "@/lib/socket";
 import { PatientStatus, type PatientSession } from "@/lib/types/patient";
 import { cn } from "@/lib/utils";
@@ -19,6 +29,9 @@ export default function StaffPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [closingId, setClosingId] = useState<string | null>(null);
+  // draft = ค่าที่กำลังพิมพ์ในแถบค้นหา, filter = ตัวกรองที่ใช้จริง (ย้ายจาก draft ตอนกดค้นหา)
+  const [draft, setDraft] = useState(EMPTY_FILTER);
+  const [filter, setFilter] = useState(EMPTY_FILTER);
 
   // เข้า room staff แล้วรับคิวทั้งกระดาน — server broadcast ใหม่ทุกครั้งที่มีอะไรเปลี่ยน
   useEffect(() => {
@@ -39,14 +52,42 @@ export default function StaffPage() {
     return () => clearInterval(timer);
   }, []);
 
+  // อ่านตัวกรองจาก URL ครั้งเดียวหลัง hydrate — แชร์ลิงก์/รีเฟรชแล้วได้ผลค้นเดิม
+  // ต้องอยู่ใน effect ไม่ใช่ตอน render: window.location มีเฉพาะฝั่ง client
+  // ถ้าอ่านตอน render HTML ที่ prerender ไว้ (ตัวกรองว่าง) จะไม่ตรงกับ client → hydration mismatch
+  useEffect(() => {
+    const fromUrl = filterFromQuery(window.location.search);
+    if (!hasActiveFilter(fromUrl)) return;
+    /* eslint-disable react-hooks/set-state-in-effect -- ตั้งใจ: ดึงค่าจากภายนอก (URL) ครั้งเดียวตอน mount
+       render เพิ่มรอบเดียวและเกิดเฉพาะตอนเปิดด้วยลิงก์ที่มีตัวกรองติดมา ไม่ใช่ loop */
+    setDraft(fromUrl);
+    setFilter(fromUrl);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
 
   // ยิงคำสั่งเฉย ๆ — server เป็นคนตัดสิน transition แล้ว broadcast คิวใหม่กลับมาเอง
   const setStatus = (id: string, status: PatientStatus) =>
     getSocket().emit("staff:status", { id, status });
 
+  // กรองก่อนแบ่งหน้า — ค้นได้ทุกสถานะรวมใบที่ยังกรอกอยู่ (ดู lib/queue-filter.ts)
+  const visible = filterQueue(sessions, filter, now);
   // ponytail: แบ่งหน้าฝั่ง client — server ยังส่งคิวเต็ม (สเกลโจทย์ยังเล็ก) แค่จอไม่ยาวเป็นหางว่าว
-  const { rows: pageRows, page, pages, offset, setPage } = usePagination(sessions, PAGE_SIZE);
+  const { rows: pageRows, page, pages, setPage } = usePagination(visible, PAGE_SIZE);
+
+  /**
+   * ใช้ตัวกรองจริง — ต้องทำสามอย่างพร้อมกันเสมอ:
+   * กลับหน้าแรก (ผลชุดใหม่ หน้าเดิมไม่มีความหมาย), ปิดฟอร์มขวา, และเขียนลง URL ให้แชร์ได้
+   * ใช้ replaceState ไม่ใช่ push — ทุกครั้งที่ค้นไม่ควรไปโผล่ในประวัติปุ่ม back
+   */
+  const applyFilter = (f: QueueFilter) => {
+    setFilter(f);
+    setPage(0);
+    setSelectedId(null);
+    const qs = filterToQuery(f);
+    window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
+  };
 
   return (
     <main
@@ -64,23 +105,40 @@ export default function StaffPage() {
           </div>
         </header>
 
+        <QueueFilterBar
+          value={draft}
+          onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
+          onApply={() => applyFilter(draft)}
+          onClear={() => {
+            setDraft(EMPTY_FILTER);
+            applyFilter(EMPTY_FILTER);
+          }}
+        />
+
         <div className="grid min-h-110 gap-8 p-5 sm:p-6 lg:grid-cols-[minmax(300px,380px)_1fr]">
           {/* คิวซ้าย — min-w-0 กัน grid item ถูกเนื้อหา nowrap ดันจนล้นจอเล็ก */}
           <section className="flex min-w-0 flex-col gap-10">
-            <SectionRule no="01" title={`คิวผู้ป่วย / Queue (${sessions.length})`} />
-            {sessions.length === 0 ? (
+            <SectionRule title={`คิวผู้ป่วย / Queue (${visible.length})`} />
+            {visible.length === 0 ? (
               <CellGrid className="flex-1">
                 <Cell className="items-center justify-center gap-2 text-center">
-                  <p className="text-sm text-muted-foreground">ยังไม่มีผู้ป่วยกำลังกรอกฟอร์ม</p>
+                  <p className="text-sm text-muted-foreground">
+                    {hasActiveFilter(filter)
+                      ? "ไม่มีใบที่ตรงกับตัวกรอง"
+                      : "ยังไม่มีผู้ป่วยกำลังกรอกฟอร์ม"}
+                  </p>
                 </Cell>
               </CellGrid>
             ) : (
               <>
                 <CellGrid>
-                  {pageRows.map((s, i) => {
+                  {pageRows.map((s) => {
                     const name =
                       [s.form.firstName, s.form.lastName].filter(Boolean).join(" ") ||
                       "ยังไม่ระบุชื่อ";
+                    // เลขคิวนับจากตำแหน่งในคิวเต็ม ไม่ใช่ในหน้าที่กรองแล้ว — ใบเดิมได้เลขเดิมเสมอ
+                    const seq = sessions.length - sessions.indexOf(s);
+                    const age = patientAge(s.form.dateOfBirth, now);
                     return (
                       <Cell key={s.id} flush>
                         <button
@@ -96,7 +154,7 @@ export default function StaffPage() {
                             <span className="flex min-w-0 items-baseline gap-2">
                               {/* เลขติดใบเดิมตลอด: ใบเก่าสุด = 01 อยู่ล่างสุด ใบใหม่ได้เลขมากสุดแทรกขึ้นบน — ไม่มีการ renumber */}
                               <span className="text-xs text-muted-foreground tabular-nums">
-                                {String(sessions.length - (offset + i)).padStart(2, "0")}
+                                {String(seq).padStart(2, "0")}
                               </span>
                               <span className="truncate text-sm font-bold sm:text-base">
                                 {name}
@@ -109,6 +167,7 @@ export default function StaffPage() {
                               {s.form.phone
                                 ? `${s.form.phoneCountry ?? "+66"} ${s.form.phone}`
                                 : "—"}
+                              {age !== null && ` · ${age} ปี`}
                             </span>
                             <span suppressHydrationWarning className="text-xs">
                               อัปเดต {dayjs(s.updatedAt).format("HH:mm:ss")}
@@ -134,7 +193,7 @@ export default function StaffPage() {
             {selected ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <SectionRule no="02" title="รายละเอียด / Live Form" />
+                  <SectionRule title="รายละเอียด / Live Form" />
                   <div className="flex flex-wrap items-center gap-3">
                     <span
                       suppressHydrationWarning
@@ -169,7 +228,7 @@ export default function StaffPage() {
               </>
             ) : (
               <>
-                <SectionRule no="02" title="รายละเอียด / Live Form" />
+                <SectionRule title="รายละเอียด / Live Form" />
                 <CellGrid className="flex-1">
                   <Cell className="items-center justify-center text-center">
                     <p className="text-sm text-muted-foreground">
